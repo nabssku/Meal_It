@@ -153,9 +153,9 @@ export default async function ProfilePage() {
     { icon: MapPin, label: "Lokasi Rumah/Kost", sub: "Atur alamat & koordinat tinggal", href: "/profile/location" },
     { icon: Shield, label: "Preferensi Diet", sub: "Target kalori, protein, dan goal", href: "/profile/diet" },
     { icon: Wallet, label: "Budget & Dompet", sub: "Atur batas pengeluaran harian", href: "/profile/budget" },
-    { icon: CalendarIcon, label: "Periode Planner", sub: `Planner Aktif: ${activePlannerPeriod}`, href: "/profile/planner" },
-    { icon: Heart, label: "Preferensi & Alergi", sub: "Pantangan dan makanan favorit", href: "/profile/preferences" },
-    { icon: Bell, label: "Notifikasi", sub: "Atur pengingat makan", href: "/profile/notifications" },
+    { icon: CalendarIcon, label: "Periode Planner", sub: `Planner Aktif: ${isPremium ? activePlannerPeriod : "Harian"}`, href: "/profile/planner", locked: !isPremium },
+    { icon: Heart, label: "Preferensi & Alergi", sub: "Pantangan dan makanan favorit", href: "/profile/preferences", locked: !isPremium },
+    { icon: Bell, label: "Notifikasi", sub: isPremium ? "Atur pengingat makan" : "Atur notifikasi pesanan", href: "/profile/notifications" },
     { icon: Settings, label: "Pengaturan", sub: "Keamanan dan data", href: "/profile/settings" },
   ];
 
@@ -251,7 +251,15 @@ export default async function ProfilePage() {
                 <item.icon size={20} />
              </div>
              <div className="flex-1 text-left flex flex-col">
-                <span className="text-sm font-bold text-foreground">{item.label}</span>
+                <span className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                  {item.label}
+                  {item.locked && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-200">
+                      <Crown size={8} className="fill-amber-600" />
+                      PREMIUM
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">{item.sub}</span>
              </div>
              <ChevronRight size={18} className="text-muted-foreground/30 group-hover:text-primary transition-colors" />

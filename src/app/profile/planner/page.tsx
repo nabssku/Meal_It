@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save, Calendar, CalendarDays, CalendarRange, Check, AlertCircle } from "lucide-react";
+import { ArrowLeft, Save, Calendar, CalendarDays, CalendarRange, Check, AlertCircle, Crown } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { updatePlannerPeriodAction } from "@/app/actions/user-actions";
 import { getUserSettingsAction } from "@/app/actions/meal-actions";
+import { getUserPremiumStatus } from "@/app/actions/user-premium-actions";
 
 export default function PlannerPeriodPage() {
   const router = useRouter();
@@ -14,10 +15,15 @@ export default function PlannerPeriodPage() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
   const [period, setPeriod] = useState("daily");
+  const [isPremium, setIsPremium] = useState(false);
 
   useEffect(() => {
-    getUserSettingsAction().then((settings) => {
+    Promise.all([
+      getUserSettingsAction(),
+      getUserPremiumStatus()
+    ]).then(([settings, premium]) => {
       setPeriod(settings.plannerPeriod || "daily");
+      setIsPremium(premium.isPremium);
     });
   }, []);
 
@@ -46,6 +52,7 @@ export default function PlannerPeriodPage() {
       desc: "Cocok untuk Anda yang menyukai fleksibilitas tinggi dan suka mengganti menu makanan setiap hari dengan rekomendasi AI.",
       icon: Calendar,
       color: "bg-blue-100 text-blue-600",
+      premiumOnly: false,
     },
     {
       id: "weekly",
@@ -54,6 +61,7 @@ export default function PlannerPeriodPage() {
       desc: "Menyusun jadwal makanan otomatis untuk satu minggu ke depan. Hemat waktu dan pengeluaran makan lebih terencana.",
       icon: CalendarDays,
       color: "bg-green-100 text-green-600",
+      premiumOnly: true,
     },
     {
       id: "monthly",
@@ -62,6 +70,7 @@ export default function PlannerPeriodPage() {
       desc: "Solusi otomatisasi menu lengkap untuk 30 hari. Sangat praktis, bebas stres memikirkan makanan, dan hemat maksimal.",
       icon: CalendarRange,
       color: "bg-purple-100 text-purple-600",
+      premiumOnly: true,
     },
   ];
 
@@ -95,15 +104,23 @@ export default function PlannerPeriodPage() {
         <section className="space-y-4">
           {OPTIONS.map((opt) => {
             const isActive = period === opt.id;
+            const isLocked = opt.premiumOnly && !isPremium;
             return (
               <button
                 key={opt.id}
-                onClick={() => setPeriod(opt.id)}
+                onClick={() => {
+                  if (isLocked) {
+                    router.push("/premium");
+                  } else {
+                    setPeriod(opt.id);
+                  }
+                }}
                 className={cn(
                   "w-full flex flex-col gap-3 p-4 rounded-2xl border text-left transition-all active:scale-[0.98] group",
                   isActive
                     ? "bg-primary text-white border-primary shadow-lg shadow-primary/10"
-                    : "bg-white border-border hover:border-primary/30 shadow-sm"
+                    : "bg-white border-border hover:border-primary/30 shadow-sm",
+                  isLocked && "opacity-75"
                 )}
               >
                 <div className="flex items-center gap-3 w-full">
@@ -116,7 +133,15 @@ export default function PlannerPeriodPage() {
                     <opt.icon size={20} />
                   </div>
                   <div className="flex-1">
-                    <div className="text-sm font-bold">{opt.label}</div>
+                    <div className="text-sm font-bold flex items-center gap-1.5">
+                      <span>{opt.label}</span>
+                      {isLocked && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-200 uppercase tracking-wider">
+                          <Crown size={8} className="fill-amber-600" />
+                          PREMIUM
+                        </span>
+                      )}
+                    </div>
                     <div
                       className={cn(
                         "text-[10px] font-bold uppercase tracking-wider",
@@ -132,7 +157,11 @@ export default function PlannerPeriodPage() {
                       isActive ? "border-white bg-white" : "border-muted-foreground/30"
                     )}
                   >
-                    {isActive && <Check size={12} className="text-primary stroke-[3]" />}
+                    {isLocked ? (
+                      <Crown size={12} className="text-amber-500 fill-amber-500" />
+                    ) : isActive ? (
+                      <Check size={12} className="text-primary stroke-[3]" />
+                    ) : null}
                   </div>
                 </div>
                 <p

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -22,6 +22,7 @@ import {
   Moon,
   Check,
   AlertCircle,
+  Crown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Button from "@/components/ui/Button";
@@ -31,6 +32,7 @@ import {
   type PlanMenuItem,
   type CategorizedMenus,
 } from "@/app/actions/meal-actions";
+import { getUserPremiumStatus } from "@/app/actions/user-premium-actions";
 import dynamic from "next/dynamic";
 
 const LocationPicker = dynamic(() => import("@/components/ui/LocationPicker"), {
@@ -132,8 +134,17 @@ export default function ProfileSetupForm({ initialData }: ProfileSetupFormProps)
     longitude: initialData?.longitude ? String(initialData.longitude) : "",
   });
 
-  // Plan Setup State
   const [planType, setPlanType] = useState<PlanType>("daily");
+  const [isPremium, setIsPremium] = useState(false);
+
+  useEffect(() => {
+    getUserPremiumStatus().then((premium) => {
+      setIsPremium(premium.isPremium);
+    }).catch((e) => {
+      console.warn("Failed fetching premium status inside setup:", e);
+    });
+  }, []);
+
   const [menus, setMenus] = useState<CategorizedMenus | null>(null);
   const [dayPlans, setDayPlans] = useState<DayPlan[]>([]);
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
@@ -609,6 +620,7 @@ export default function ProfileSetupForm({ initialData }: ProfileSetupFormProps)
                   budgetInfo: formatRp(budgetNum) + "/hari",
                   gradient: "from-[#FF6B6B] to-[#FF8E53]",
                   badge: "Fleksibel",
+                  premiumOnly: false,
                 },
                 {
                   id: "weekly" as PlanType,
@@ -618,6 +630,7 @@ export default function ProfileSetupForm({ initialData }: ProfileSetupFormProps)
                   budgetInfo: formatRp(weeklyTotal) + "/minggu",
                   gradient: "from-[#0F5238] to-[#1A8A5A]",
                   badge: "Populer",
+                  premiumOnly: true,
                 },
                 {
                   id: "monthly" as PlanType,
@@ -627,19 +640,29 @@ export default function ProfileSetupForm({ initialData }: ProfileSetupFormProps)
                   budgetInfo: formatRp(monthlyTotal) + "/bulan",
                   gradient: "from-[#7C3AED] to-[#A855F7]",
                   badge: "Komplit",
+                  premiumOnly: true,
                 },
-              ].map(({ id, Icon, label, desc, budgetInfo, gradient, badge }) => {
+              ].map(({ id, Icon, label, desc, budgetInfo, gradient, badge, premiumOnly }) => {
                 const active = planType === id;
+                const isLocked = premiumOnly && !isPremium;
                 return (
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setPlanType(id)}
+                    onClick={() => {
+                      if (isLocked) {
+                        setError("Plan Mingguan & Bulanan hanya tersedia untuk pengguna Premium.");
+                      } else {
+                        setError("");
+                        setPlanType(id);
+                      }
+                    }}
                     className={cn(
                       "w-full rounded-3xl border-2 p-5 transition-all duration-300 active:scale-[0.98] text-left relative overflow-hidden",
                       active
                         ? "border-transparent shadow-2xl shadow-black/15 scale-[1.02]"
-                        : "border-[#E8EAF0] bg-white hover:border-[#0F5238]/30 hover:shadow-lg"
+                        : "border-[#E8EAF0] bg-white hover:border-[#0F5238]/30 hover:shadow-lg",
+                      isLocked && "opacity-75"
                     )}
                   >
                     {active && (
@@ -663,6 +686,12 @@ export default function ProfileSetupForm({ initialData }: ProfileSetupFormProps)
                           )}>
                             {badge}
                           </span>
+                          {isLocked && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-200 uppercase tracking-wider">
+                              <Crown size={8} className="fill-amber-600 animate-pulse" />
+                              PREMIUM
+                            </span>
+                          )}
                         </div>
                         <p className={cn("text-xs leading-relaxed mb-2", active ? "text-white/80" : "text-[#6B7280]")}>
                           {desc}
@@ -678,7 +707,11 @@ export default function ProfileSetupForm({ initialData }: ProfileSetupFormProps)
                         "w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-1 transition-all",
                         active ? "border-white bg-white/30" : "border-[#D1D5DB]"
                       )}>
-                        {active && <Check className="w-3.5 h-3.5 text-white" />}
+                        {isLocked ? (
+                          <Crown size={12} className="text-amber-500 fill-amber-500" />
+                        ) : active ? (
+                          <Check className="w-3.5 h-3.5 text-white" />
+                        ) : null}
                       </div>
                     </div>
                   </button>
