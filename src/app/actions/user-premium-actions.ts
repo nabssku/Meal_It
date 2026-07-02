@@ -3,6 +3,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { user_premium } from "@/flags";
 
 const PROJECT_SLUG = process.env.PAKASIR_PROJECT_SLUG || "mealit";
 const API_KEY = process.env.PAKASIR_API_KEY || "S2QRzaQPVDPAmDVdLw6oII9RsDnFtYsb";
@@ -42,6 +43,18 @@ export async function getUserPremiumPricing() {
  * Get current user's premium status.
  */
 export async function getUserPremiumStatus() {
+  // Check Vercel Feature Flag first
+  const isFlagEnabled = await user_premium();
+  if (!isFlagEnabled) {
+    return {
+      isPremium: false,
+      plan: "FREE",
+      status: "INACTIVE",
+      expiresAt: null,
+      isFlagDisabled: true,
+    };
+  }
+
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
 
@@ -88,6 +101,11 @@ export async function getUserPremiumStatus() {
  * Creates a Pakasir billing transaction for user premium subscription.
  */
 export async function createUserPremiumBilling() {
+  const isFlagEnabled = await user_premium();
+  if (!isFlagEnabled) {
+    throw new Error("Layanan premium sedang dinonaktifkan sementara.");
+  }
+
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
 

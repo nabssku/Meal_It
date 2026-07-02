@@ -10,6 +10,7 @@ interface PremiumGateProps {
   description?: string;
   children?: React.ReactNode;
   className?: string;
+  price?: number;
 }
 
 export default function PremiumGate({
@@ -17,6 +18,7 @@ export default function PremiumGate({
   description,
   children,
   className,
+  price,
 }: PremiumGateProps) {
   return (
     <div className={cn("relative min-h-[400px]", className)}>
@@ -77,7 +79,7 @@ export default function PremiumGate({
             Upgrade ke Premium
           </Link>
           <p className="text-[10px] text-muted-foreground">
-            Mulai dari Rp 29.000/bulan
+            Mulai dari Rp {(price ?? 29000).toLocaleString("id-ID")}/bulan
           </p>
         </div>
       </div>

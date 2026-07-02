@@ -177,28 +177,11 @@ export function PremiumContent() {
         )}
 
         {verifyResult === "pending" && orderId && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
-            <p className="text-sm font-bold text-amber-700">Pembayaran sedang diverifikasi...</p>
-            <p className="text-xs text-amber-600">Jika sudah bayar, klik tombol di bawah.</p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => handleVerify(orderId)}
-                disabled={verifying}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-white font-bold text-sm flex items-center justify-center gap-2"
-              >
-                {verifying ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                Cek Status
-              </button>
-              {process.env.NODE_ENV === "development" && (
-                <button
-                  onClick={handleSimulate}
-                  disabled={simulatingPayment}
-                  className="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-bold text-sm flex items-center justify-center gap-2"
-                >
-                  {simulatingPayment ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-                  Simulasi
-                </button>
-              )}
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3 animate-in fade-in">
+            <Loader2 size={18} className="animate-spin text-amber-600 flex-shrink-0" />
+            <div>
+              <p className="font-bold text-sm text-amber-800">Memproses Pembayaran...</p>
+              <p className="text-xs text-amber-700 mt-0.5">Sedang memverifikasi status pembayaran Anda dari Pakasir.</p>
             </div>
           </div>
         )}
@@ -206,6 +189,16 @@ export function PremiumContent() {
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-sm">
             {error}
+          </div>
+        )}
+
+        {premiumStatus?.isFlagDisabled && (
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 flex items-center gap-3">
+            <Zap size={20} className="text-red-500 flex-shrink-0" />
+            <div>
+              <p className="font-bold text-sm">Layanan Premium Ditangguhkan</p>
+              <p className="text-xs mt-0.5">Fitur premium saat ini sedang dinonaktifkan sementara melalui sistem konfigurasi feature flag.</p>
+            </div>
           </div>
         )}
 
@@ -315,28 +308,37 @@ export function PremiumContent() {
 
       {/* Fixed CTA */}
       <footer className="fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-md border-t border-border/50 z-40">
-        <button
-          onClick={handleSubscribe}
-          disabled={paying}
-          className={cn(
-            "w-full max-w-md mx-auto flex items-center justify-center gap-2 py-4 rounded-2xl font-bold text-white shadow-lg transition-all active:scale-[0.98]",
-            paying
-              ? "bg-gray-400 cursor-not-allowed"
-              : "bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/30"
-          )}
-        >
-          {paying ? (
-            <>
-              <Loader2 size={20} className="animate-spin" />
-              Memproses...
-            </>
-          ) : (
-            <>
-              <Crown size={20} />
-              Upgrade Sekarang · Rp {(pricing?.price || 29000).toLocaleString("id-ID")}
-            </>
-          )}
-        </button>
+        {premiumStatus?.isFlagDisabled ? (
+          <button
+            disabled={true}
+            className="w-full max-w-md mx-auto flex items-center justify-center gap-2 py-4 rounded-2xl font-bold bg-gray-200 text-gray-500 cursor-not-allowed"
+          >
+            Layanan Premium Nonaktif
+          </button>
+        ) : (
+          <button
+            onClick={handleSubscribe}
+            disabled={paying}
+            className={cn(
+              "w-full max-w-md mx-auto flex items-center justify-center gap-2 py-4 rounded-2xl font-bold text-white shadow-lg transition-all active:scale-[0.98]",
+              paying
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/30"
+            )}
+          >
+            {paying ? (
+              <>
+                <Loader2 size={20} className="animate-spin" />
+                Memproses...
+              </>
+            ) : (
+              <>
+                <Crown size={20} />
+                Upgrade Sekarang · Rp {(pricing?.price || 29000).toLocaleString("id-ID")}
+              </>
+            )}
+          </button>
+        )}
         <p className="text-center text-[10px] text-muted-foreground mt-2">
           Tanpa auto-renewal · Bayar sekali, aktif {pricing?.durationDays || 30} hari
         </p>

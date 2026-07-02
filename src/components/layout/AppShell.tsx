@@ -20,7 +20,8 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
     "/",
     "/onboarding",
     "/profile-setup",
-    "/logout"
+    "/logout",
+    "/premium"
   ].includes(pathname) 
     || pathname.startsWith("/profile/") 
     || pathname === "/vendor"
@@ -33,7 +34,8 @@ const AppShell: React.FC<AppShellProps> = ({ children }) => {
     "/login",
     "/onboarding",
     "/profile-setup",
-    "/logout"
+    "/logout",
+    "/premium"
   ].includes(pathname) 
     || pathname === "/vendor"
     || pathname.startsWith("/vendor/")

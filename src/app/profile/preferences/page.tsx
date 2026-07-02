@@ -6,7 +6,7 @@ import { ArrowLeft, Save, Heart, Ban, Search, Plus, Loader2, Check } from "lucid
 import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { updatePreferences, getUserPreferencesAction } from "@/app/actions/user-actions";
-import { getUserPremiumStatus } from "@/app/actions/user-premium-actions";
+import { getUserPremiumStatus, getUserPremiumPricing } from "@/app/actions/user-premium-actions";
 import PremiumGate from "@/components/premium/PremiumGate";
 
 const commonAllergies = ["Kacang", "Telur", "Susu", "Seafood", "Gandum", "Kedelai"];
@@ -20,17 +20,20 @@ export default function PreferencesPage() {
   const [allergies, setAllergies] = useState<string[]>([]);
   const [prefs, setPrefs] = useState<string[]>([]);
   const [isPremium, setIsPremium] = useState(false);
+  const [price, setPrice] = useState(29000);
   const [error, setError] = useState("");
 
   useEffect(() => {
     Promise.all([
       getUserPreferencesAction(),
-      getUserPremiumStatus()
+      getUserPremiumStatus(),
+      getUserPremiumPricing()
     ])
-      .then(([data, premium]) => {
+      .then(([data, premium, pricing]) => {
         setAllergies(data.allergies);
         setPrefs(data.preferences);
         setIsPremium(premium.isPremium);
+        setPrice(pricing.price);
         setError("");
       })
       .catch((err) => {
@@ -85,6 +88,7 @@ export default function PreferencesPage() {
         <main className="flex-1 p-6 flex flex-col justify-center">
           <PremiumGate 
             featureName="Preferensi & Alergi Makanan" 
+            price={price}
             description="Atur alergi, pantangan, dan preferensi rasa kamu agar AI Meal Planner dapat memberikan rekomendasi menu yang 100% aman dan sesuai seleramu."
           />
         </main>
