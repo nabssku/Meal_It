@@ -1,6 +1,5 @@
 import "server-only";
 import { PrismaClient } from "@prisma/client";
-import { PrismaNeonHttp } from "@prisma/adapter-neon";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -17,11 +16,7 @@ function getPrismaClient(): PrismaClient {
     );
   }
 
-  // Use HTTP-based Neon adapter — works reliably in Next.js App Router / RSC environment
-  const adapter = new PrismaNeonHttp(connectionString, { arrayMode: false, fullResults: true });
-
   const client = new PrismaClient({
-    adapter,
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
