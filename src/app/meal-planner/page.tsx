@@ -8,7 +8,7 @@ import {
   AlertCircle, RotateCcw, BookmarkCheck, Loader2,
   MapPin, Truck, QrCode, Calendar, CalendarDays,
   CalendarRange, Check, RefreshCw, ChevronUp,
-  ChevronDown, Coffee, Sun, Moon, Banknote, Clock, Info
+  ChevronDown, Coffee, Sun, Moon, Banknote, Clock, Info, Crown
 } from "lucide-react";
 import {
   generateMealPlanAction,
@@ -25,6 +25,7 @@ import {
   type DayPlanToSave,
 } from "@/app/actions/meal-actions";
 import { updatePlannerPeriodAction } from "@/app/actions/user-actions";
+import { getUserPremiumStatus } from "@/app/actions/user-premium-actions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -147,6 +148,8 @@ export default function MealPlannerPage() {
   const [paymentUrls, setPaymentUrls] = useState<Array<{ mealType: string; menuName: string; price: number; paymentUrl: string }>>([]);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
+  const [isPremium, setIsPremium] = useState(false);
+
   // Load user details and today's plan on mount
   useEffect(() => {
     setIsLoadingOnMount(true);
@@ -154,12 +157,14 @@ export default function MealPlannerPage() {
       getUserSettingsAction(),
       getTodayMealPlanAction(),
       getAvailableMenusForPlanAction(),
+      getUserPremiumStatus(),
     ])
-      .then(([settings, todayPlanRes, menusRes]) => {
+      .then(([settings, todayPlanRes, menusRes, premium]) => {
         setBudget(settings.budget);
         setSelectedGoal(settings.bodyGoal);
         setWalletBalance(settings.walletBalance);
-        const period = settings.plannerPeriod || "daily";
+        setIsPremium(premium.isPremium);
+        const period = premium.isPremium ? (settings.plannerPeriod || "daily") : "daily";
         setPlannerPeriod(period);
 
         if (menusRes.success && menusRes.data) {
@@ -434,15 +439,22 @@ export default function MealPlannerPage() {
       {/* Modern Glassmorphic Period Switcher */}
       <section className="bg-muted p-1 rounded-full flex w-full relative z-10 select-none shadow-inner border border-black/5">
         {[
-          { key: "daily", label: "Harian", icon: Calendar },
-          { key: "weekly", label: "Mingguan", icon: CalendarDays },
-          { key: "monthly", label: "Bulanan", icon: CalendarRange },
+          { key: "daily", label: "Harian", icon: Calendar, premiumOnly: false },
+          { key: "weekly", label: "Mingguan", icon: CalendarDays, premiumOnly: true },
+          { key: "monthly", label: "Bulanan", icon: CalendarRange, premiumOnly: true },
         ].map((tab) => {
           const isActive = plannerPeriod === tab.key;
+          const isLocked = tab.premiumOnly && !isPremium;
           return (
             <button
               key={tab.key}
-              onClick={() => handlePeriodChange(tab.key)}
+              onClick={() => {
+                if (isLocked) {
+                  router.push("/premium");
+                } else {
+                  handlePeriodChange(tab.key);
+                }
+              }}
               className={cn(
                 "flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-[0.98]",
                 isActive
@@ -452,6 +464,7 @@ export default function MealPlannerPage() {
             >
               <tab.icon size={14} />
               <span>{tab.label}</span>
+              {isLocked && <Crown size={12} className="text-amber-500 fill-amber-500 ml-0.5" />}
             </button>
           );
         })}

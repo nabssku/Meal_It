@@ -11,8 +11,10 @@ import {
   Wallet,
   MapPin,
   AlertCircle,
-  Calendar as CalendarIcon
+  Calendar as CalendarIcon,
+  Crown
 } from "lucide-react";
+import PremiumBadge from "@/components/premium/PremiumBadge";
 import Button from "@/components/ui/Button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -47,6 +49,7 @@ export default async function ProfilePage() {
     budget_healthy: "Hemat Sehat",
     maintaining: "Menjaga Berat",
   };
+  const isPremium = user.premiumStatus === "ACTIVE" && (!user.premiumExpiresAt || new Date(user.premiumExpiresAt) > new Date());
   const targetLabel = bodyGoalLabels[user.bodyGoal || ""] || "Hidup Sehat";
 
   // Calculate BMI dynamically
@@ -145,6 +148,7 @@ export default async function ProfilePage() {
   const activePlannerPeriod = plannerPeriodLabels[user.plannerPeriod || ""] || "Harian";
 
   const menuItems = [
+    { icon: Crown, label: isPremium ? "Status Premium" : "Upgrade Premium", sub: isPremium ? "Lihat detail paket aktifmu" : "Nikmati AI Chat & Fitur lengkap", href: "/premium" },
     { icon: UserIcon, label: "Detail Profil", sub: "Atur informasi pribadimu", href: "/profile/edit" },
     { icon: MapPin, label: "Lokasi Rumah/Kost", sub: "Atur alamat & koordinat tinggal", href: "/profile/location" },
     { icon: Shield, label: "Preferensi Diet", sub: "Target kalori, protein, dan goal", href: "/profile/diet" },
@@ -166,12 +170,21 @@ export default async function ProfilePage() {
               className="w-full h-full object-cover"
             />
           </div>
-          <div className="absolute bottom-0 right-0 p-1.5 bg-green-500 text-white rounded-full border-2 border-white">
-             <Shield size={12} strokeWidth={3} />
-          </div>
+          {isPremium ? (
+            <div className="absolute bottom-0 right-0 p-1.5 bg-gradient-to-r from-amber-400 to-orange-500 text-white rounded-full border-2 border-white">
+              <Crown size={12} strokeWidth={3} className="fill-white" />
+            </div>
+          ) : (
+            <div className="absolute bottom-0 right-0 p-1.5 bg-green-500 text-white rounded-full border-2 border-white">
+              <Shield size={12} strokeWidth={3} />
+            </div>
+          )}
         </div>
         <div className="flex flex-col items-center">
-            <h1 className="text-xl font-bold text-foreground">{user.name || "Sobat Mealit"}</h1>
+            <h1 className="text-xl font-bold text-foreground flex items-center gap-2 justify-center">
+              {user.name || "Sobat Mealit"}
+              {isPremium && <PremiumBadge size="sm" showLabel={false} />}
+            </h1>
             <p className="text-sm text-muted-foreground italic mb-1">&ldquo;Hidup sehat, dompet selamat&rdquo;</p>
             {user.address ? (
               <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0F5238]/5 text-[#0F5238] rounded-full text-[11px] font-semibold max-w-[280px]">
@@ -209,6 +222,22 @@ export default async function ProfilePage() {
 
       {/* PWA Installation Promotion */}
       <PwaInstallButton />
+
+      {/* Premium Upgrade Banner */}
+      {!isPremium && (
+        <Link href="/premium" className="mx-4">
+          <div className="bg-gradient-to-r from-amber-400/10 to-orange-500/10 border border-amber-300 rounded-3xl p-5 flex items-center gap-4 shadow-sm relative overflow-hidden group">
+            <div className="p-3 bg-gradient-to-br from-amber-400 to-orange-500 rounded-2xl text-white shadow-md shadow-amber-500/20">
+              <Crown size={22} className="fill-white" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-foreground">Aktifkan Mealit Premium</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Dapatkan AI Chat, weekly planner, dan notifikasi pengingat.</p>
+            </div>
+            <ChevronRight size={18} className="text-amber-500 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </Link>
+      )}
 
       {/* Profile Menu */}
       <section className="flex flex-col gap-1 px-4">

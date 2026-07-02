@@ -43,12 +43,19 @@ model User {
   allergies     String[]  // Array of names
   preferences   String[]  // Array of names
   
+  // Premium Subscription
+  premiumPlan       String    @default("FREE")      // "FREE", "PREMIUM"
+  premiumStatus     String    @default("INACTIVE")  // "INACTIVE", "ACTIVE", "EXPIRED"
+  premiumExpiresAt  DateTime?
+  premiumOrderId    String?
+
   mealPlans     MealPlan[]
   walletLogs    WalletLog[]
   vendor        Vendor?
   orders        Order[]
   reviews       Review[]
   pushSubscriptions PushSubscription[]
+  premiumSubscriptions UserPremiumSubscription[]
   
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -374,4 +381,32 @@ model PushSubscription {
   auth      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model UserPremiumSubscription {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount        Int
+  status        String   @default("PENDING") // PENDING, ACTIVE, EXPIRED, FAILED
+  orderId       String   @unique
+  paymentMethod String?
+  paymentStatus String   @default("PENDING") // PENDING, PAID, FAILED
+  planName      String
+  durationDays  Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model UserPremiumPricing {
+  id           String   @id @default(cuid())
+  name         String   @default("Mealit Premium")
+  price        Int      @default(29000)
+  description  String?  @default("Akses semua fitur premium Mealit tanpa batas.")
+  durationDays Int      @default(30)
+  benefits     String[]
+  isActive     Boolean  @default(true)
+  updatedBy    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }

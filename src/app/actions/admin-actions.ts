@@ -246,3 +246,117 @@ export async function getAdminSubscriptions() {
   });
 }
 
+// ─────────────────────────────────────────────
+// Admin: User Premium Management
+// ─────────────────────────────────────────────
+
+export async function getAdminUsersWithPremium() {
+  return await prisma.user.findMany({
+    where: { role: "user" },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      image: true,
+      createdAt: true,
+      role: true,
+      bodyGoal: true,
+      premiumPlan: true,
+      premiumStatus: true,
+      premiumExpiresAt: true,
+      premiumOrderId: true,
+      _count: {
+        select: { premiumSubscriptions: true },
+      },
+    },
+  });
+}
+
+export async function updateUserPremiumPlan(
+  userId: string,
+  plan: string,
+  adminUserId?: string
+) {
+  const isPremium = plan === "PREMIUM";
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      premiumPlan: plan,
+      premiumStatus: isPremium ? "ACTIVE" : "INACTIVE",
+      premiumExpiresAt: isPremium
+        ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+        : null,
+    },
+  });
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/user-premium");
+  revalidatePath("/dashboard");
+  revalidatePath("/profile");
+  return updated;
+}
+
+export async function getUserPremiumPricingAdmin() {
+  let pricing = await prisma.userPremiumPricing.findFirst({
+    where: { isActive: true },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  if (!pricing) {
+    pricing = await prisma.userPremiumPricing.create({
+      data: {
+        name: "Mealit Premium",
+        price: 29000,
+        description: "Akses semua fitur premium Mealit tanpa batas.",
+        durationDays: 30,
+        benefits: [
+          "AI Chat asisten nutrisi",
+          "Meal Planner Mingguan & Bulanan",
+          "Notifikasi pengingat makan",
+          "Kelola preferensi & alergi",
+        ],
+        isActive: true,
+      },
+    });
+  }
+
+  return pricing;
+}
+
+export async function updateUserPremiumPricing(data: {
+  id: string;
+  name: string;
+  price: number;
+  description: string;
+  durationDays: number;
+  benefits: string[];
+  adminUserId?: string;
+}) {
+  const updated = await prisma.userPremiumPricing.update({
+    where: { id: data.id },
+    data: {
+      name: data.name,
+      price: data.price,
+      description: data.description,
+      durationDays: data.durationDays,
+      benefits: data.benefits,
+      updatedBy: data.adminUserId,
+    },
+  });
+  revalidatePath("/admin/user-premium");
+  revalidatePath("/premium");
+  return updated;
+}
+
+export async function getAdminUserPremiumSubscriptions() {
+  return await prisma.userPremiumSubscription.findMany({
+    include: {
+      user: {
+        select: { name: true, email: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+}
+

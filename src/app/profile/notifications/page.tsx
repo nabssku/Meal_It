@@ -25,6 +25,7 @@ import {
   clearNotificationHistory,
   NotificationItem,
 } from "@/lib/notifications";
+import { getUserPremiumStatus } from "@/app/actions/user-premium-actions";
 
 const NOTIF_SETTINGS = [
   {
@@ -84,6 +85,7 @@ export default function NotificationsPage() {
   const userId = session?.user?.id;
 
   const [mounted, setMounted] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
   const [toggles, setToggles] = useState<Record<string, boolean>>({
     meal_reminder: true,
     plan_ready: true,
@@ -98,6 +100,7 @@ export default function NotificationsPage() {
     if (userId) {
       setToggles(getNotificationSettings(userId));
       setHistory(getNotificationHistory(userId));
+      getUserPremiumStatus().then(p => setIsPremium(p.isPremium));
     }
 
     // Listen to real-time notification updates
@@ -134,9 +137,25 @@ export default function NotificationsPage() {
     clearNotificationHistory(userId);
   };
 
-  const anyOn = Object.values(toggles).some(Boolean);
-  const activeCount = Object.values(toggles).filter(Boolean).length;
-  const unreadCount = history.filter((item) => !item.read).length;
+  const visibleSettings = isPremium
+    ? NOTIF_SETTINGS
+    : NOTIF_SETTINGS.filter((item) => item.key !== "meal_reminder");
+
+  const visibleHistory = isPremium
+    ? history
+    : history.filter((item) => item.type !== "meal_reminder");
+
+  const anyOn = Object.entries(toggles).some(([k, v]) => {
+    if (!isPremium && k === "meal_reminder") return false;
+    return v;
+  });
+
+  const activeCount = Object.entries(toggles).filter(([k, v]) => {
+    if (!isPremium && k === "meal_reminder") return false;
+    return v;
+  }).length;
+
+  const unreadCount = visibleHistory.filter((item) => !item.read).length;
 
   if (!mounted || status === "loading") {
     return (
@@ -186,8 +205,8 @@ export default function NotificationsPage() {
               {anyOn ? "Notifikasi Aktif" : "Semua Notifikasi Dimatikan"}
             </p>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mt-0.5">
-              {anyOn
-                ? `${activeCount} dari ${NOTIF_SETTINGS.length} notifikasi aktif`
+            {anyOn
+                ? `${activeCount} dari ${visibleSettings.length} notifikasi aktif`
                 : "Aktifkan minimal satu notifikasi agar tidak ketinggalan info penting"}
             </p>
           </div>
@@ -199,7 +218,7 @@ export default function NotificationsPage() {
             Kelola Notifikasi
           </label>
           <div className="flex flex-col gap-2">
-            {NOTIF_SETTINGS.map((item) => {
+            {visibleSettings.map((item) => {
               const isOn = toggles[item.key];
               return (
                 <button
@@ -252,7 +271,7 @@ export default function NotificationsPage() {
 
         {/* Notification History List */}
         <section className="space-y-3">
-          {history.length > 0 ? (
+          {visibleHistory.length > 0 ? (
             <>
               <div className="flex justify-between items-center px-1">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -279,7 +298,7 @@ export default function NotificationsPage() {
               </div>
 
               <div className="flex flex-col gap-2.5">
-                {history.map((item) => {
+                {visibleHistory.map((item) => {
                   const setting = NOTIF_SETTINGS.find((s) => s.key === item.type);
                   const Icon = setting ? setting.icon : Bell;
 

@@ -16,6 +16,7 @@ import {
   X,
   ChevronRight,
   Bell,
+  Crown,
 } from "lucide-react";
 
 const navItems = [
@@ -26,7 +27,9 @@ const navItems = [
   { href: "/admin/advertisements", label: "Iklan",   icon: Megaphone    },
   { href: "/admin/ai-preferences", label: "Preferensi AI", icon: Brain  },
   { href: "/admin/notifications", label: "Notifikasi",   icon: Bell     },
+  { href: "/admin/user-premium", label: "User Premium",  icon: Crown    },
 ];
+
 
 interface AdminLayoutClientProps {
   userName: string;

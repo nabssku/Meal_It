@@ -93,6 +93,8 @@ export default async function DashboardPage() {
     redirect("/profile-setup");
   }
 
+  const isPremium = user.premiumStatus === "ACTIVE" && (!user.premiumExpiresAt || new Date(user.premiumExpiresAt) > new Date());
+
   if (user.role === "vendor") {
     redirect("/vendor/dashboard");
   }
@@ -289,7 +291,7 @@ export default async function DashboardPage() {
       )}
 
       {/* Today's Meals - Meal Schedule Reminder Timeline */}
-      <MealScheduleReminder todayMeals={todayMeals} />
+      <MealScheduleReminder todayMeals={todayMeals} isPremium={isPremium} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import MealPlanCardWithStatus from "@/components/cards/MealPlanCardWithStatus";
 
 interface MealScheduleReminderProps {
   todayMeals: any[];
+  isPremium?: boolean;
 }
 
 const MEAL_SLOTS = [
@@ -33,7 +34,7 @@ const MEAL_SLOTS = [
   },
 ];
 
-export default function MealScheduleReminder({ todayMeals }: MealScheduleReminderProps) {
+export default function MealScheduleReminder({ todayMeals, isPremium }: MealScheduleReminderProps) {
   const [currentHour, setCurrentHour] = useState<number | null>(null);
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export default function MealScheduleReminder({ todayMeals }: MealScheduleReminde
   });
 
   const getBannerContent = () => {
+    if (!isPremium) return null;
     if (currentHour === null) return null;
 
     if (activeSlot) {

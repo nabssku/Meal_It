@@ -11,6 +11,7 @@
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.2",
     "@ducanh2912/next-pwa": "^10.2.9",
+    "@flags-sdk/vercel": "^1.4.3",
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/adapter-neon": "^7.8.0",
     "@prisma/adapter-pg": "^7.8.0",
@@ -19,6 +20,7 @@
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.10.0",
     "clsx": "^2.1.1",
+    "flags": "^4.2.0",
     "groq-sdk": "^1.2.1",
     "html5-qrcode": "^2.3.8",
     "leaflet": "^1.9.4",

@@ -6,6 +6,8 @@ import { ArrowLeft, Save, Heart, Ban, Search, Plus, Loader2, Check } from "lucid
 import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { updatePreferences, getUserPreferencesAction } from "@/app/actions/user-actions";
+import { getUserPremiumStatus } from "@/app/actions/user-premium-actions";
+import PremiumGate from "@/components/premium/PremiumGate";
 
 const commonAllergies = ["Kacang", "Telur", "Susu", "Seafood", "Gandum", "Kedelai"];
 const commonPreferences = ["Pedas", "Tanpa MSG", "Rendah Garam", "Vegetarian", "Manis"];
@@ -17,13 +19,18 @@ export default function PreferencesPage() {
   const [success, setSuccess] = useState(false);
   const [allergies, setAllergies] = useState<string[]>([]);
   const [prefs, setPrefs] = useState<string[]>([]);
+  const [isPremium, setIsPremium] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getUserPreferencesAction()
-      .then((data) => {
+    Promise.all([
+      getUserPreferencesAction(),
+      getUserPremiumStatus()
+    ])
+      .then(([data, premium]) => {
         setAllergies(data.allergies);
         setPrefs(data.preferences);
+        setIsPremium(premium.isPremium);
         setError("");
       })
       .catch((err) => {
@@ -73,6 +80,13 @@ export default function PreferencesPage() {
         <main className="flex-1 p-6 flex flex-col items-center justify-center gap-2">
           <Loader2 size={32} className="animate-spin text-primary" />
           <p className="text-sm text-muted-foreground">Memuat data preferensi...</p>
+        </main>
+      ) : !isPremium ? (
+        <main className="flex-1 p-6 flex flex-col justify-center">
+          <PremiumGate 
+            featureName="Preferensi & Alergi Makanan" 
+            description="Atur alergi, pantangan, dan preferensi rasa kamu agar AI Meal Planner dapat memberikan rekomendasi menu yang 100% aman dan sesuai seleramu."
+          />
         </main>
       ) : (
         <main className="flex-1 p-6 space-y-8 pb-36 animate-in fade-in">
@@ -128,7 +142,7 @@ export default function PreferencesPage() {
         </main>
       )}
 
-      {!loading && (
+      {!loading && isPremium && (
         <footer className="p-6 bg-white/95 backdrop-blur-md border-t border-border/50 fixed bottom-[72px] left-0 right-0 z-40 flex flex-col gap-3">
           {error && (
             <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl font-medium text-center animate-in fade-in">
