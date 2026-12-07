@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const payload = await request.json();
+    const payload = await request.json().catch(() => null);
     const event = payload?.event;
     const data = payload?.data ?? {};
     const referenceId: string | undefined = data.reference_id;

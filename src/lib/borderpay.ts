@@ -93,15 +93,19 @@ export async function createPayment(
 export async function getPayment(
   referenceId: string
 ): Promise<BorderPayPayment | null> {
-  const res = await fetch(
-    `${BORDERPAY_API}/payments/${encodeURIComponent(referenceId)}`,
-    {
-      headers: { Authorization: `Bearer ${getApiKey()}` },
-      cache: "no-store",
-    }
-  );
-  if (!res.ok) return null;
-  return (await res.json().catch(() => null)) as BorderPayPayment | null;
+  try {
+    const res = await fetch(
+      `${BORDERPAY_API}/payments/${encodeURIComponent(referenceId)}`,
+      {
+        headers: { Authorization: `Bearer ${getApiKey()}` },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return null;
+    return (await res.json().catch(() => null)) as BorderPayPayment | null;
+  } catch {
+    return null;
+  }
 }
 
 /** Batalkan transaksi yang masih `pending`. */
