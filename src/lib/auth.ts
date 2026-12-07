@@ -1,18 +1,51 @@
 import "server-only";
 import NextAuth from "next-auth";
-import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { authConfig } from "@/lib/auth.config";
 
+/**
+ * KodeLokal SSO (OIDC). Auth server: https://auth.kodelokal.store
+ * Klaim dari UserInfo: sub, name, email, picture, app_role, app_profile, global_role.
+ * `app_role` dipakai untuk RBAC di aplikasi ini (bukan `global_role`).
+ */
+const KODELOKAL_ISSUER = process.env.KODELOKAL_ISSUER || "https://auth.kodelokal.store";
+
+/** Memetakan role aplikasi SSO ke role internal Mealit. */
+function mapAppRole(appRole?: string | null): string {
+  if (appRole === "admin") return "admin";
+  return "user";
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
-    Google({
-      clientId: process.env.AUTH_GOOGLE_ID,
-      clientSecret: process.env.AUTH_GOOGLE_SECRET,
-    }),
+    {
+      id: "kodelokal",
+      name: "KodeLokal",
+      type: "oidc",
+      issuer: `${KODELOKAL_ISSUER}/api/auth`,
+      wellKnown: `${KODELOKAL_ISSUER}/.well-known/openid-configuration`,
+      clientId: process.env.KODELOKAL_CLIENT_ID,
+      clientSecret: process.env.KODELOKAL_CLIENT_SECRET,
+      client: { token_endpoint_auth_method: "client_secret_basic" },
+      checks: ["pkce", "state"],
+      authorization: {
+        params: { scope: "openid profile email offline_access" },
+      },
+      profile(profile) {
+        return {
+          id: profile.sub,
+          name: profile.name,
+          email: profile.email,
+          image: profile.picture,
+          appRole: profile.app_role,
+          appProfile: profile.app_profile,
+          globalRole: profile.global_role,
+        } as any;
+      },
+    },
     Credentials({
       name: "Credentials",
       credentials: {
@@ -46,28 +79,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
-    async signIn({ user, account }) {
-      if (account?.provider === "google") {
+    async signIn({ user, account, profile }) {
+      if (account?.provider === "kodelokal") {
         if (!user.email) return false;
+
         const existingUser = await prisma.user.findUnique({
           where: { email: user.email },
         });
+
         if (!existingUser) {
+          // Pengguna baru dari SSO: role mengikuti app_role di KodeLokal.
           await prisma.user.create({
             data: {
               email: user.email,
               name: user.name,
               image: user.image,
-              role: "user",
+              role: mapAppRole((profile as any)?.app_role),
             },
           });
+        } else {
+          // Pengguna lama: jangan turunkan role. Sinkronkan hanya bila admin.
+          if (
+            (profile as any)?.app_role === "admin" &&
+            existingUser.role !== "admin"
+          ) {
+            await prisma.user.update({
+              where: { id: existingUser.id },
+              data: { role: "admin" },
+            });
+          }
         }
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
+      // Saat pertama kali login (ada `user`): ambil user DB berdasarkan email.
       if (user) {
-        // Find database user by email
         const dbUser = await prisma.user.findUnique({
           where: { email: user.email as string },
           select: { id: true, role: true, name: true, image: true, email: true },
@@ -85,8 +132,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.picture = user.image;
           token.role = "user";
         }
+        if (account?.provider === "kodelokal") {
+          token.appRole = (user as any).appRole;
+        }
       } else if (token.sub && !token.role) {
-        // Token exists but no role — fetch from DB as fallback
+        // Token lama tanpa role — ambil ulang dari DB.
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub },
           select: { role: true },
@@ -102,6 +152,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.picture) session.user.image = token.picture as string;
       if (session.user) {
         (session.user as any).role = token.role as string;
+        (session.user as any).appRole = token.appRole as string | undefined;
       }
       return session;
     },

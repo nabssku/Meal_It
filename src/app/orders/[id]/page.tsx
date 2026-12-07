@@ -305,7 +305,7 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
             <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 rounded-full">
               <CreditCard size={12} className="text-gray-400" />
               <span className="text-[10px] font-bold text-gray-500 uppercase">
-                {order.paymentMethod === "CASH" ? "Tunai" : "Online (Pakasir)"}
+                {order.paymentMethod === "CASH" ? "Tunai" : "Online (BorderPay)"}
               </span>
             </div>
             <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 rounded-full">

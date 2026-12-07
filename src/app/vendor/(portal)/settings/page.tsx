@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import VendorTopBar from "@/components/vendor/VendorTopBar";
 import { 
   Building2, 
@@ -14,11 +14,6 @@ import {
   Camera,
   CreditCard,
   Truck,
-  Eye,
-  EyeOff,
-  Copy,
-  Check,
-  Link
 } from "lucide-react";
 import { updateVendorProfile } from "@/app/actions/vendor-actions";
 import dynamic from "next/dynamic";
@@ -38,9 +33,6 @@ export default function VendorSettingsPage() {
   const [fetching, setFetching] = useState(true);
   const [vendorData, setVendorData] = useState<any>(null);
   const [message, setMessage] = useState({ text: "", type: "" });
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [webhookUrl, setWebhookUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -59,16 +51,7 @@ export default function VendorSettingsPage() {
       }
     }
     fetchVendor();
-    // Set webhook URL berdasarkan domain aktual (local atau Vercel)
-    setWebhookUrl(`${window.location.origin}/api/payment/pakasir/webhook`);
   }, []);
-
-  const handleCopyWebhook = useCallback(() => {
-    navigator.clipboard.writeText(webhookUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }, [webhookUrl]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setVendorData({ ...vendorData, [e.target.name]: e.target.value });
@@ -146,8 +129,6 @@ export default function VendorSettingsPage() {
         isActive: vendorData.isActive,
         latitude: vendorData.latitude ? parseFloat(vendorData.latitude) : undefined,
         longitude: vendorData.longitude ? parseFloat(vendorData.longitude) : undefined,
-        pakasirSlug: vendorData.pakasirSlug || undefined,
-        pakasirApiKey: vendorData.pakasirApiKey || undefined,
         deliveryFee: vendorData.deliveryFee ? parseInt(vendorData.deliveryFee) : 0,
         isDeliveryEnabled: vendorData.isDeliveryEnabled ?? false,
         deliveryRadius: vendorData.deliveryRadius ? parseFloat(vendorData.deliveryRadius) : undefined,
@@ -299,87 +280,22 @@ export default function VendorSettingsPage() {
                 </div>
               </div>
 
-              {/* Payment Gateway Pakasir */}
+              {/* Payment Gateway BorderPay (platform) */}
               <div className="bg-white p-8 rounded-[32px] border border-[#E1E3E4] shadow-sm space-y-6">
                 <h3 className="text-xl font-bold text-[#191C1D] flex items-center gap-2">
                   <CreditCard size={20} className="text-[#0F5238]" />
-                  Payment Gateway (Pakasir)
+                  Payment Gateway (BorderPay)
                 </h3>
                 <p className="text-sm text-[#707973]">
-                  Integrasikan akun Pakasir Anda untuk menerima pembayaran online dari pelanggan. Daftar di{" "}
-                  <a href="https://pakasir.com" target="_blank" rel="noopener noreferrer" className="text-[#0F5238] font-bold underline">
-                    pakasir.com
-                  </a>
+                  Pembayaran online (QRIS, Virtual Account, e-wallet) diproses terpusat oleh
+                  platform Mealit melalui BorderPay. Tidak ada konfigurasi per-vendor yang
+                  diperlukan.
                 </p>
 
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-bold text-[#404943]">Project Slug</label>
-                    <input 
-                      name="pakasirSlug"
-                      value={vendorData?.pakasirSlug || ""}
-                      onChange={handleChange}
-                      placeholder="contoh: warung-sehat-malang"
-                      className="w-full px-5 py-3.5 bg-[#F3F4F5] border-none rounded-2xl focus:ring-2 focus:ring-[#0F5238] font-medium"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-bold text-[#404943]">API Key</label>
-                    <div className="relative">
-                      <input 
-                        name="pakasirApiKey"
-                        type={showApiKey ? "text" : "password"}
-                        value={vendorData?.pakasirApiKey || ""}
-                        onChange={handleChange}
-                        placeholder="Masukkan API Key dari Pakasir"
-                        className="w-full px-5 pr-14 py-3.5 bg-[#F3F4F5] border-none rounded-2xl focus:ring-2 focus:ring-[#0F5238] font-mono text-sm"
-                      />
-                      <button 
-                        type="button"
-                        onClick={() => setShowApiKey(!showApiKey)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#707973] hover:text-[#0F5238] transition-colors"
-                      >
-                        {showApiKey ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
+                <div className="p-4 bg-green-50 border border-green-200 rounded-2xl flex items-center gap-3">
+                  <CheckCircle2 size={18} className="text-green-600" />
+                  <span className="text-sm font-bold text-green-700">Payment gateway aktif — dikelola platform</span>
                 </div>
-
-                {/* Webhook URL Info */}
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-[#404943] flex items-center gap-1.5">
-                    <Link size={14} className="text-[#0F5238]" />
-                    Webhook URL
-                    <span className="text-[10px] font-normal text-[#707973] ml-1">(daftarkan di dashboard pakasir.com)</span>
-                  </label>
-                  <div className="flex items-center gap-2 bg-[#F3F4F5] rounded-2xl px-4 py-3 border border-dashed border-[#C8CAC9]">
-                    <code className="flex-1 text-xs font-mono text-[#0F5238] truncate select-all">
-                      {webhookUrl || "Loading..."}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={handleCopyWebhook}
-                      className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                        copied
-                          ? "bg-green-100 text-green-700"
-                          : "bg-white text-[#404943] hover:bg-[#0F5238] hover:text-white shadow-sm"
-                      }`}
-                    >
-                      {copied ? <Check size={13} /> : <Copy size={13} />}
-                      {copied ? "Tersalin!" : "Salin"}
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-[#707973] leading-relaxed">
-                    💡 Paste URL ini di kolom <span className="font-bold">Webhook</span> pada project pakasir.com milik Anda.
-                  </p>
-                </div>
-
-                {vendorData?.pakasirSlug && vendorData?.pakasirApiKey && (
-                  <div className="p-4 bg-green-50 border border-green-200 rounded-2xl flex items-center gap-3">
-                    <CheckCircle2 size={18} className="text-green-600" />
-                    <span className="text-sm font-bold text-green-700">Payment Gateway terkonfigurasi</span>
-                  </div>
-                )}
               </div>
 
               {/* Delivery Settings */}

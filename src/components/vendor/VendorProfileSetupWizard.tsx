@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import dynamic from "next/dynamic";
 import {
   MapPin,
@@ -17,11 +17,6 @@ import {
   Sparkles,
   Store,
   Phone,
-  Eye,
-  EyeOff,
-  Copy,
-  Check,
-  Link2,
   ChefHat,
   ShoppingBag,
   BarChart3,
@@ -219,13 +214,6 @@ export default function VendorProfileSetupWizard({
 }: VendorProfileSetupWizardProps) {
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [webhookUrl] = useState(
-    typeof window !== "undefined"
-      ? `${window.location.origin}/api/payment/pakasir/webhook`
-      : ""
-  );
   const [menuSaved, setMenuSaved] = useState(false);
   const [menuError, setMenuError] = useState("");
   const [tagInput, setTagInput] = useState("");
@@ -244,8 +232,6 @@ export default function VendorProfileSetupWizard({
     isDeliveryEnabled: vendor.isDeliveryEnabled ?? false,
     deliveryFee: vendor.deliveryFee ?? 0,
     deliveryRadius: vendor.deliveryRadius ?? 5,
-    pakasirSlug: vendor.pakasirSlug || "",
-    pakasirApiKey: vendor.pakasirApiKey || "",
   });
 
   // Menu list state (up to 3 menus during onboarding)
@@ -286,8 +272,6 @@ export default function VendorProfileSetupWizard({
           isDeliveryEnabled: formData.isDeliveryEnabled,
           deliveryFee: formData.deliveryFee,
           deliveryRadius: formData.deliveryRadius,
-          pakasirSlug: formData.pakasirSlug || undefined,
-          pakasirApiKey: formData.pakasirApiKey || undefined,
         });
       }
       if (step < STEPS.length) setStep((s) => s + 1);
@@ -335,13 +319,6 @@ export default function VendorProfileSetupWizard({
   };
 
   const handleSkip = () => setStep((s) => s + 1);
-
-  const handleCopyWebhook = useCallback(() => {
-    navigator.clipboard.writeText(webhookUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }, [webhookUrl]);
 
   const addMenuTab = () => {
     if (menus.length < 3) setMenus((p) => [...p, emptyMenu()]);
@@ -680,61 +657,10 @@ export default function VendorProfileSetupWizard({
                 <div className="flex items-start gap-3">
                   <CreditCard className="w-5 h-5 text-[#0F5238] flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-[#191C1D]">Integrasi Pakasir</p>
+                    <p className="text-sm font-semibold text-[#191C1D]">Pembayaran Online (BorderPay)</p>
                     <p className="text-xs text-[#707973] mt-1">
-                      Hubungkan akun Pakasir untuk menerima pembayaran digital dari pelanggan. Langkah ini opsional — Anda bisa mengisinya nanti di Settings.
+                      Pembayaran QRIS, Virtual Account, dan e-wallet diproses terpusat oleh platform Mealit melalui BorderPay. Tidak ada konfigurasi yang diperlukan dari Anda.
                     </p>
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-[#191C1D]">Pakasir Project Slug</label>
-                  <div className="relative">
-                    <Link2 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#707973] w-4 h-4" />
-                    <input
-                      type="text"
-                      value={formData.pakasirSlug}
-                      onChange={(e) => setFormData((p) => ({ ...p, pakasirSlug: e.target.value }))}
-                      placeholder="contoh: warung-saya"
-                      className="w-full pl-10 pr-4 py-3 bg-[#F3F4F5] rounded-xl border border-transparent focus:border-[#0F5238] focus:ring-2 focus:ring-[#0F5238]/20 outline-none text-sm font-mono text-[#191C1D] transition-all"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-[#191C1D]">Pakasir API Key</label>
-                  <div className="relative">
-                    <input
-                      type={showApiKey ? "text" : "password"}
-                      value={formData.pakasirApiKey}
-                      onChange={(e) => setFormData((p) => ({ ...p, pakasirApiKey: e.target.value }))}
-                      placeholder="sk_live_xxxxxxxxxxxx"
-                      className="w-full pl-4 pr-10 py-3 bg-[#F3F4F5] rounded-xl border border-transparent focus:border-[#0F5238] focus:ring-2 focus:ring-[#0F5238]/20 outline-none text-sm font-mono text-[#191C1D] transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowApiKey((v) => !v)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#707973] hover:text-[#0F5238] transition-colors"
-                    >
-                      {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-[#191C1D]">Webhook URL</label>
-                  <p className="text-xs text-[#707973]">Daftarkan URL ini di dashboard Pakasir Anda</p>
-                  <div className="flex gap-2">
-                    <div className="flex-1 px-3 py-2.5 bg-[#F3F4F5] rounded-xl border border-[#E1E3E4] text-xs font-mono text-[#404943] truncate">
-                      {webhookUrl}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleCopyWebhook}
-                      className="px-3 py-2.5 bg-[#0F5238] text-white rounded-xl text-xs font-semibold hover:bg-[#0c422c] transition-colors flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copied ? "Disalin!" : "Salin"}
-                    </button>
                   </div>
                 </div>
               </div>

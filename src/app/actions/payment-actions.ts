@@ -2,9 +2,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  createPayment,
+  getPayment,
+  simulatePayment,
+  makeReferenceId,
+} from "@/lib/borderpay";
 
-const PROJECT_SLUG = process.env.PAKASIR_PROJECT_SLUG || "mealit";
-const API_KEY = process.env.PAKASIR_API_KEY || "S2QRzaQPVDPAmDVdLw6oII9RsDnFtYsb";
 const BASE_URL = process.env.AUTH_URL || "http://localhost:3000";
 
 /**
@@ -20,14 +24,14 @@ async function getActivePricing() {
 }
 
 /**
- * Creates a new vendor subscription transaction and generates Pakasir checkout URL.
+ * Creates a new vendor subscription transaction and generates a BorderPay checkout URL.
  * Price is read from the SubscriptionPricing table (managed by admin).
  */
-export async function createPakasirBilling(vendorId: string) {
+export async function createBorderPayBilling(vendorId: string) {
   try {
     const pricing = await getActivePricing();
     const amount = pricing.price;
-    const orderId = `SUB_${vendorId}_${Date.now()}`;
+    const orderId = makeReferenceId("SUB", vendorId);
 
     // Create pending subscription record in DB
     const subscription = await prisma.vendorSubscription.create({
@@ -40,27 +44,32 @@ export async function createPakasirBilling(vendorId: string) {
       },
     });
 
-    // Generate Pakasir redirect payment link
+    // Create BorderPay transaction — tanpa `method` agar customer memilih
+    // QRIS / Virtual Account / e-wallet di halaman checkout.
     const redirectUrl = `${BASE_URL}/vendor/subscription?order_id=${orderId}`;
-    const paymentUrl = `https://app.pakasir.com/pay/${PROJECT_SLUG}/${amount}?order_id=${orderId}&redirect=${encodeURIComponent(redirectUrl)}`;
+    const payment = await createPayment({
+      amount,
+      referenceId: orderId,
+      returnUrl: redirectUrl,
+    });
 
     return {
       success: true,
       orderId,
-      paymentUrl,
+      paymentUrl: payment.pay_url ?? redirectUrl,
       amount,
       subscription,
     };
   } catch (error: any) {
-    console.error("[createPakasirBilling] Error:", error);
+    console.error("[createBorderPayBilling] Error:", error);
     throw new Error(error.message || "Gagal membuat transaksi pembayaran.");
   }
 }
 
 /**
- * Verifies a transaction status directly via Pakasir API and upgrades vendor plan on success.
+ * Verifies a transaction status directly via BorderPay API and upgrades vendor plan on success.
  */
-export async function checkPakasirPaymentStatus(orderId: string) {
+export async function checkBorderPayPaymentStatus(orderId: string) {
   try {
     const sub = await prisma.vendorSubscription.findUnique({
       where: { orderId },
@@ -75,109 +84,77 @@ export async function checkPakasirPaymentStatus(orderId: string) {
       return { success: true, status: "ACTIVE", message: "Pembayaran sudah diverifikasi." };
     }
 
-    // Call Pakasir API to get transaction details
-    const checkUrl = `https://app.pakasir.com/api/transactiondetail?project=${PROJECT_SLUG}&amount=${sub.amount}&order_id=${orderId}&api_key=${API_KEY}`;
+    const payment = await getPayment(orderId);
+    if (!payment) {
+      return { success: false, status: sub.status, message: "Gagal memeriksa status pembayaran." };
+    }
 
-    const response = await fetch(checkUrl);
-    const data = await response.json();
-
-    if (data?.status === "completed" || data?.transaction?.status === "completed") {
-      const pricing = await getActivePricing();
-
-      // Upgrade vendor to premium
-      await prisma.vendor.update({
-        where: { id: sub.vendorId },
-        data: {
-          plan: "PREMIUM",
-          subscriptionStatus: "ACTIVE",
-          subscriptionExpiresAt: new Date(Date.now() + pricing.durationDays * 24 * 60 * 60 * 1000),
-          subscriptionOrderId: orderId,
-        },
-      });
-
-      // Update subscription record
-      await prisma.vendorSubscription.update({
-        where: { orderId },
-        data: {
-          status: "ACTIVE",
-          paymentStatus: "PAID",
-          paymentMethod: data.payment_method || "qris",
-        },
-      });
-
-      revalidatePath("/vendor/dashboard");
-      revalidatePath("/vendor/subscription");
+    if (payment.status === "paid") {
+      await activateVendorSubscription(sub.vendorId, orderId, payment.method);
       return { success: true, status: "ACTIVE", message: "Upgrade Premium berhasil!" };
     }
 
     return { success: false, status: sub.status, message: "Pembayaran masih diproses." };
   } catch (error: any) {
-    console.error("[checkPakasirPaymentStatus] Error:", error);
+    console.error("[checkBorderPayPaymentStatus] Error:", error);
     return { success: false, message: error.message || "Gagal melakukan verifikasi." };
   }
 }
 
 /**
- * Simulates a webhook request from Pakasir Sandbox.
- * For local development, this updates the subscription and vendor plan directly,
- * bypassing public tunnel requirement.
- * Amount is read from the VendorSubscription record (stored at creation time).
+ * Simulates a BorderPay test payment (no real money) then upgrades the vendor.
+ * For local development / sandbox testing.
  */
-export async function simulateSandboxPayment(orderId: string) {
+export async function simulateBorderPaySandbox(orderId: string) {
   try {
-    const sub = await prisma.vendorSubscription.findUnique({
-      where: { orderId },
-    });
-
+    const sub = await prisma.vendorSubscription.findUnique({ where: { orderId } });
     if (!sub) {
       return { success: false, message: "Transaksi tidak ditemukan." };
     }
 
-    const amount = sub.amount; // Use actual amount stored at order creation time
-    const pricing = await getActivePricing();
-
-    // 1. Try triggering Pakasir's sandbox simulation API
+    // Tandai lunas di BorderPay (mode test) → memicu webhook payment.paid.
     try {
-      await fetch("https://app.pakasir.com/api/paymentsimulation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          project: PROJECT_SLUG,
-          order_id: orderId,
-          amount,
-          api_key: API_KEY,
-        }),
-      });
+      await simulatePayment(orderId);
     } catch (_) {
-      // Fail silently for local network errors
+      // Fail silently — tetap lanjut upgrade lokal.
     }
 
-    // 2. Perform direct local upgrade so that the user gets upgraded instantly on localhost
-    await prisma.vendor.update({
-      where: { id: sub.vendorId },
-      data: {
-        plan: "PREMIUM",
-        subscriptionStatus: "ACTIVE",
-        subscriptionExpiresAt: new Date(Date.now() + pricing.durationDays * 24 * 60 * 60 * 1000),
-        subscriptionOrderId: orderId,
-      },
-    });
-
-    // Update subscription record
-    await prisma.vendorSubscription.update({
-      where: { orderId },
-      data: {
-        status: "ACTIVE",
-        paymentStatus: "PAID",
-        paymentMethod: "sandbox_qris",
-      },
-    });
-
-    revalidatePath("/vendor/dashboard");
-    revalidatePath("/vendor/subscription");
+    await activateVendorSubscription(sub.vendorId, orderId, "sandbox_qris");
     return { success: true, message: "Simulasi pembayaran berhasil! Vendor ditingkatkan ke PREMIUM." };
   } catch (error: any) {
-    console.error("[simulateSandboxPayment] Error:", error);
+    console.error("[simulateBorderPaySandbox] Error:", error);
     return { success: false, message: error.message || "Gagal melakukan simulasi." };
   }
+}
+
+/** Mengaktifkan langganan vendor setelah pembayaran terkonfirmasi. */
+async function activateVendorSubscription(
+  vendorId: string,
+  orderId: string,
+  paymentMethod?: string
+) {
+  const pricing = await getActivePricing();
+  const durationDays = pricing?.durationDays ?? 30;
+
+  await prisma.vendor.update({
+    where: { id: vendorId },
+    data: {
+      plan: "PREMIUM",
+      subscriptionStatus: "ACTIVE",
+      subscriptionExpiresAt: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
+      subscriptionOrderId: orderId,
+    },
+  });
+
+  await prisma.vendorSubscription.update({
+    where: { orderId },
+    data: {
+      status: "ACTIVE",
+      paymentStatus: "PAID",
+      paymentMethod: paymentMethod || "qris",
+    },
+  });
+
+  revalidatePath("/vendor/dashboard");
+  revalidatePath("/vendor/subscription");
 }

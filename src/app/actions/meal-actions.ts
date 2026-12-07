@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { askGroqForMealPlan, askGroqForMultiDayMealPlan } from "@/lib/groq";
 import { revalidatePath } from "next/cache";
+import { createPayment, makeReferenceId } from "@/lib/borderpay";
 
 // ─────────────────────────────────────────────
 // Types
@@ -461,7 +462,7 @@ export async function saveMealPlanAction(config: {
     // Fetch the 3 selected menus
     const menus = await prisma.menu.findMany({
       where: { id: { in: menuIds } },
-      include: { vendor: { select: { id: true, name: true, pakasirSlug: true, pakasirApiKey: true } } },
+      include: { vendor: { select: { id: true, name: true } } },
     });
 
     const totalPrice = menus.reduce((sum, m) => sum + m.price, 0);
@@ -556,9 +557,8 @@ export async function saveMealPlanAction(config: {
             include: {
               vendor: {
                 select: {
+                  id: true,
                   name: true,
-                  pakasirSlug: true,
-                  pakasirApiKey: true,
                 }
               }
             }
@@ -568,33 +568,27 @@ export async function saveMealPlanAction(config: {
       createdItems.push(newItem);
     }
 
-    // Group QRIS items by vendor pakasirSlug to consolidate checkout
-    const qrisItems = createdItems.filter(item => item.paymentMethod === "QRIS" && item.menu.vendor.pakasirSlug);
-    const groupedBySlug = new Map<string, typeof qrisItems>();
-    for (const item of qrisItems) {
-      const slug = item.menu.vendor.pakasirSlug!;
-      if (!groupedBySlug.has(slug)) {
-        groupedBySlug.set(slug, []);
-      }
-      groupedBySlug.get(slug)!.push(item);
-    }
+    // Group QRIS items per meal plan (BorderPay platform-level → satu pembayaran per rencana)
+    const qrisItems = createdItems.filter(item => item.paymentMethod === "QRIS");
+    if (qrisItems.length > 0) {
+      const totalVendorPrice = qrisItems.reduce((sum: number, item: any) => sum + item.menu.price, 0);
+      const combinedNames = qrisItems.map((item: any) => item.menu.name).join(" & ");
+      const combinedMealTypes = qrisItems.map((item: any) => item.mealType.toLowerCase()).join("+");
 
-    for (const [slug, items] of groupedBySlug.entries()) {
-      const totalVendorPrice = items.reduce((sum, item) => sum + item.menu.price, 0);
-      const combinedNames = items.map(item => item.menu.name).join(" & ");
-      const combinedIds = items.map(item => item.id).join("-");
-      const combinedMealTypes = items.map(item => item.mealType.toLowerCase()).join("+");
-
-      const pakasirOrderId = `MP_${combinedIds}_${Date.now()}`;
+      const referenceId = makeReferenceId("MP", newPlan.id);
       const baseUrl = process.env.AUTH_URL || "http://localhost:3000";
       const redirectUrl = `${baseUrl}/dashboard?payment=success`;
-      const paymentUrl = `https://app.pakasir.com/pay/${slug}/${totalVendorPrice}?order_id=${pakasirOrderId}&redirect=${encodeURIComponent(redirectUrl)}`;
+      const payment = await createPayment({
+        amount: totalVendorPrice,
+        referenceId,
+        returnUrl: redirectUrl,
+      });
 
       paymentUrls.push({
         mealType: combinedMealTypes,
         menuName: combinedNames,
         price: totalVendorPrice,
-        paymentUrl,
+        paymentUrl: payment.pay_url ?? redirectUrl,
       });
     }
 
@@ -1177,8 +1171,6 @@ export async function getMenuByIdAction(menuId: string): Promise<{
             rating: true,
             isDeliveryEnabled: true,
             deliveryFee: true,
-            pakasirSlug: true,
-            pakasirApiKey: true,
             address: true,
           },
         },
@@ -1205,7 +1197,7 @@ export async function getMenuByIdAction(menuId: string): Promise<{
       isAvailable: menu.isAvailable,
       vendorDeliveryEnabled: menu.vendor.isDeliveryEnabled,
       vendorDeliveryFee: menu.vendor.deliveryFee,
-      vendorHasPakasir: !!(menu.vendor.pakasirSlug && menu.vendor.pakasirApiKey),
+      vendorHasPakasir: true,
       vendorAddress: menu.vendor.address,
     };
   } catch {
@@ -1453,12 +1445,12 @@ export async function saveMultiDayMealPlanAction(
     const allMenuIds = days.flatMap((d) => [d.breakfastMenuId, d.lunchMenuId, d.dinnerMenuId]);
     const uniqueIds = [...new Set(allMenuIds)];
 
-    const menuMap = new Map<string, { price: number; calories: number; name: string; pakasirSlug: string | null }>();
+    const menuMap = new Map<string, { price: number; calories: number; name: string; vendorId: string | null }>();
     const menus = await prisma.menu.findMany({
       where: { id: { in: uniqueIds } },
-      include: { vendor: { select: { pakasirSlug: true } } },
+      include: { vendor: { select: { id: true } } },
     });
-    menus.forEach((m) => menuMap.set(m.id, { price: m.price, calories: m.calories, name: m.name, pakasirSlug: m.vendor.pakasirSlug }));
+    menus.forEach((m) => menuMap.set(m.id, { price: m.price, calories: m.calories, name: m.name, vendorId: m.vendor.id }));
 
     // Calculate total wallet cost across all days
     let walletCost = 0;
@@ -1556,44 +1548,47 @@ export async function saveMultiDayMealPlanAction(
         const m = menuMap.get(item.menuId);
         createdItems.push({
           id: newItem.id,
+          mealPlanId: plan.id,
           mealType: item.mealType,
           paymentMethod,
           menu: {
             name: m?.name ?? "",
             price: m?.price ?? 0,
-            vendor: { pakasirSlug: m?.pakasirSlug ?? null },
           },
         });
       }
     }
 
-    // Group QRIS items by vendor pakasirSlug to consolidate checkout
-    const qrisItems = createdItems.filter(item => item.paymentMethod === "QRIS" && item.menu.vendor.pakasirSlug);
-    const groupedBySlug = new Map<string, typeof qrisItems>();
+    // Group QRIS items per meal plan (BorderPay platform-level → satu pembayaran per rencana)
+    const qrisItems = createdItems.filter(item => item.paymentMethod === "QRIS");
+    const groupedByPlan = new Map<string, typeof qrisItems>();
     for (const item of qrisItems) {
-      const slug = item.menu.vendor.pakasirSlug!;
-      if (!groupedBySlug.has(slug)) {
-        groupedBySlug.set(slug, []);
+      const planId = item.mealPlanId;
+      if (!groupedByPlan.has(planId)) {
+        groupedByPlan.set(planId, []);
       }
-      groupedBySlug.get(slug)!.push(item);
+      groupedByPlan.get(planId)!.push(item);
     }
 
-    for (const [slug, items] of groupedBySlug.entries()) {
+    for (const [planId, items] of groupedByPlan.entries()) {
       const totalVendorPrice = items.reduce((sum, item) => sum + item.menu.price, 0);
       const combinedNames = items.map(item => item.menu.name).join(" & ");
-      const combinedIds = items.map(item => item.id).join("-");
       const combinedMealTypes = items.map(item => item.mealType.toLowerCase()).join("+");
 
-      const pakasirOrderId = `MP_${combinedIds}_${Date.now()}`;
+      const referenceId = makeReferenceId("MP", planId);
       const baseUrl = process.env.AUTH_URL || "http://localhost:3000";
       const redirectUrl = `${baseUrl}/dashboard?payment=success`;
-      const paymentUrl = `https://app.pakasir.com/pay/${slug}/${totalVendorPrice}?order_id=${pakasirOrderId}&redirect=${encodeURIComponent(redirectUrl)}`;
+      const payment = await createPayment({
+        amount: totalVendorPrice,
+        referenceId,
+        returnUrl: redirectUrl,
+      });
 
       paymentUrls.push({
         mealType: combinedMealTypes,
         menuName: combinedNames,
         price: totalVendorPrice,
-        paymentUrl,
+        paymentUrl: payment.pay_url ?? redirectUrl,
       });
     }
 

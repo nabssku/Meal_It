@@ -123,7 +123,7 @@ export default function MenuDetailPage({ params }: { params: Promise<{ id: strin
 
     if (result.success) {
       if (result.paymentUrl) {
-        // Redirect to Pakasir payment page
+        // Redirect to BorderPay payment page
         window.location.href = result.paymentUrl;
         return;
       }
@@ -632,7 +632,7 @@ export default function MenuDetailPage({ params }: { params: Promise<{ id: strin
                       <CreditCard size={22} className={paymentMethod === "PAKASIR" ? "text-[#0F5238]" : "text-gray-400"} />
                       <div className="flex-1 text-left">
                         <p className={`text-sm font-bold ${paymentMethod === "PAKASIR" ? "text-[#0F5238]" : "text-gray-700"}`}>
-                          Bayar Online (Pakasir)
+                          Bayar Online (BorderPay)
                         </p>
                         <p className="text-[10px] text-gray-400">
                           {menu.vendorHasPakasir ? "QRIS, Virtual Account, dll." : "Vendor belum mengonfigurasi"}

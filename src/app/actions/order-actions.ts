@@ -4,9 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { validatePromoAction } from "./promotion-actions";
+import { createPayment, cancelPayment, makeReferenceId } from "@/lib/borderpay";
 
 // ─────────────────────────────────────────────
-// Create Order (Delivery/Pickup + Cash/Pakasir)
+// Create Order (Delivery/Pickup + Cash/BorderPay)
 // ─────────────────────────────────────────────
 
 export async function createOrderAction(data: {
@@ -72,12 +73,8 @@ export async function createOrderAction(data: {
       }
     }
 
-    // Validate Pakasir payment
-    if (data.paymentMethod === "PAKASIR") {
-      if (!menu.vendor.pakasirSlug || !menu.vendor.pakasirApiKey) {
-        return { success: false, error: "Vendor ini belum mengonfigurasi payment gateway." };
-      }
-    }
+    // Pembayaran online ditangani BorderPay di level platform — vendor tidak
+    // perlu mengonfigurasi gateway sendiri.
 
     // Calculate totals
     const subtotal = menu.price * data.quantity;
@@ -144,19 +141,23 @@ export async function createOrderAction(data: {
       },
     });
 
-    // If payment via Pakasir → create payment URL
+    // If payment online via BorderPay → create payment URL
     if (data.paymentMethod === "PAKASIR") {
-      const pakasirOrderId = `ORD_${order.id}_${Date.now()}`;
+      const referenceId = makeReferenceId("ORD", order.id);
       const baseUrl = process.env.AUTH_URL || "http://localhost:3000";
       const redirectUrl = `${baseUrl}/orders/${order.id}?payment=success`;
-      const paymentUrl = `https://app.pakasir.com/pay/${menu.vendor.pakasirSlug}/${totalAmount}?order_id=${pakasirOrderId}&redirect=${encodeURIComponent(redirectUrl)}`;
+      const payment = await createPayment({
+        amount: totalAmount,
+        referenceId,
+        returnUrl: redirectUrl,
+      });
 
       // Save payment reference on the order
       await prisma.order.update({
         where: { id: order.id },
         data: {
-          paymentOrderId: pakasirOrderId,
-          paymentProject: menu.vendor.pakasirSlug,
+          paymentOrderId: referenceId,
+          paymentProject: "borderpay",
         },
       });
 
@@ -167,7 +168,7 @@ export async function createOrderAction(data: {
       return {
         success: true,
         orderId: order.id,
-        paymentUrl,
+        paymentUrl: payment.pay_url ?? redirectUrl,
       };
     }
 
@@ -263,28 +264,12 @@ export async function cancelOrderAction(orderId: string): Promise<{ success: boo
       return { success: false, error: "Pesanan tidak dapat dibatalkan karena sudah diproses vendor." };
     }
 
-    // Cancel Pakasir transaction if exists
-    if (order.paymentOrderId && order.paymentProject) {
+    // Batalkan transaksi BorderPay jika ada (best-effort).
+    if (order.paymentOrderId) {
       try {
-        const vendor = await prisma.vendor.findFirst({
-          where: { pakasirSlug: order.paymentProject },
-          select: { pakasirApiKey: true },
-        });
-
-        if (vendor?.pakasirApiKey) {
-          await fetch("https://app.pakasir.com/api/transactioncancel", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              project: order.paymentProject,
-              order_id: order.paymentOrderId,
-              amount: order.totalAmount,
-              api_key: vendor.pakasirApiKey,
-            }),
-          });
-        }
+        await cancelPayment(order.paymentOrderId);
       } catch (_) {
-        // Fail silently — cancellation on Pakasir is best-effort
+        // Fail silently — pembatalan di BorderPay bersifat best-effort
       }
     }
 

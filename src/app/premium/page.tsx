@@ -47,7 +47,7 @@ export function PremiumContent() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Auto-verify if returning from Pakasir
+  // Auto-verify if returning from BorderPay
   useEffect(() => {
     if (orderId && !verifying && !premiumStatus?.isPremium) {
       handleVerify(orderId);
@@ -181,7 +181,7 @@ export function PremiumContent() {
             <Loader2 size={18} className="animate-spin text-amber-600 flex-shrink-0" />
             <div>
               <p className="font-bold text-sm text-amber-800">Memproses Pembayaran...</p>
-              <p className="text-xs text-amber-700 mt-0.5">Sedang memverifikasi status pembayaran Anda dari Pakasir.</p>
+              <p className="text-xs text-amber-700 mt-0.5">Sedang memverifikasi status pembayaran Anda dari BorderPay.</p>
             </div>
           </div>
         )}
@@ -297,11 +297,11 @@ export function PremiumContent() {
           </div>
         </div>
 
-        {/* Pakasir info */}
+        {/* BorderPay info */}
         <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-2xl border border-blue-100">
           <ExternalLink size={18} className="text-blue-500 flex-shrink-0" />
           <p className="text-xs text-blue-700 font-medium">
-            Pembayaran aman melalui <strong>Pakasir</strong> · QRIS & berbagai metode pembayaran tersedia.
+            Pembayaran aman melalui <strong>BorderPay</strong> · QRIS & berbagai metode pembayaran tersedia.
           </p>
         </div>
       </main>

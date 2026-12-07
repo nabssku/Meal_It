@@ -837,11 +837,11 @@ export default function AdminDashboardPage() {
               <TrendingUp className="text-indigo-600" size={20} />
             </div>
             <div>
-              <h4 className="font-bold text-indigo-900 text-sm">Webhook Aktif: Pakasir Payment Gateway</h4>
+              <h4 className="font-bold text-indigo-900 text-sm">Webhook Aktif: BorderPay Payment Gateway</h4>
               <p className="text-xs text-indigo-700 mt-1">
                 Semua pembayaran subscription diverifikasi via webhook di{" "}
-                <code className="bg-indigo-100 px-1.5 py-0.5 rounded font-mono">/api/payment/pakasir/webhook</code>.
-                Ketika vendor bayar melalui Pakasir, sistem otomatis menerima notifikasi dan mengaktifkan plan PREMIUM.
+                <code className="bg-indigo-100 px-1.5 py-0.5 rounded font-mono">/api/webhook/borderpay</code>.
+                Ketika vendor bayar melalui BorderPay, sistem otomatis menerima notifikasi dan mengaktifkan plan PREMIUM.
               </p>
             </div>
           </div>

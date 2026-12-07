@@ -12,7 +12,7 @@ import {
   Sparkles,
   Shield,
 } from "lucide-react";
-import { createPakasirBilling } from "@/app/actions/payment-actions";
+import { createBorderPayBilling } from "@/app/actions/payment-actions";
 
 export default async function VendorSubscriptionPage(props: {
   searchParams: Promise<{ order_id?: string; status?: string }>;
@@ -53,7 +53,7 @@ export default async function VendorSubscriptionPage(props: {
   // Handles: initiating a new billing request (reads price from DB internally)
   const handleUpgrade = async () => {
     "use server";
-    const res = await createPakasirBilling(vendor.id);
+    const res = await createBorderPayBilling(vendor.id);
     if (res.success && res.paymentUrl) {
       redirect(res.paymentUrl);
     }
@@ -102,7 +102,7 @@ export default async function VendorSubscriptionPage(props: {
             </div>
           </div>
 
-          {/* Banner berdasarkan status order saat redirect balik dari Pakasir */}
+          {/* Banner berdasarkan status order saat redirect balik dari BorderPay */}
           {orderIdQuery && isOrderActivated && (
             <div className="p-5 md:p-6 bg-green-50 border border-green-200 rounded-[32px] flex items-center gap-4">
               <div className="p-2.5 bg-green-100 rounded-2xl flex-shrink-0">
@@ -123,7 +123,7 @@ export default async function VendorSubscriptionPage(props: {
               <div>
                 <h4 className="font-bold text-amber-900 text-sm">Menunggu Konfirmasi Pembayaran</h4>
                 <p className="text-xs text-amber-700 mt-1">
-                  Pembayaran Anda sedang diproses. Setelah berhasil, sistem kami akan otomatis menerima notifikasi dari Pakasir dan mengaktifkan plan Premium Anda — cukup refresh halaman ini untuk melihat statusnya.
+                  Pembayaran Anda sedang diproses. Setelah berhasil, sistem kami akan otomatis menerima notifikasi dari BorderPay dan mengaktifkan plan Premium Anda — cukup refresh halaman ini untuk melihat statusnya.
                 </p>
               </div>
             </div>
@@ -220,7 +220,7 @@ export default async function VendorSubscriptionPage(props: {
                 {/* Webhook Security Badge */}
                 <div className="mt-6 flex items-center gap-2 p-3 bg-green-50 rounded-2xl">
                   <Shield size={14} className="text-green-600 flex-shrink-0" />
-                  <p className="text-xs font-semibold text-green-700">Pembayaran diverifikasi via Pakasir Webhook</p>
+                  <p className="text-xs font-semibold text-green-700">Pembayaran diverifikasi via BorderPay Webhook</p>
                 </div>
               </div>
 
@@ -234,7 +234,7 @@ export default async function VendorSubscriptionPage(props: {
                     type="submit"
                     className="w-full py-4 bg-[#0F5238] hover:opacity-90 text-white rounded-2xl font-black text-sm shadow-md transition-all active:scale-[0.98]"
                   >
-                    Upgrade via Pakasir — Rp {activePrice.toLocaleString()}
+                    Upgrade via BorderPay — Rp {activePrice.toLocaleString()}
                   </button>
                 </form>
               )}

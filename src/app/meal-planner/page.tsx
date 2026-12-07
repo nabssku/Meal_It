@@ -851,7 +851,7 @@ export default function MealPlannerPage() {
                       )}
                       {cfg.paymentMethod === "QRIS" && (
                         <p className="text-[10px] text-text-muted bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg px-3 py-1.5 leading-relaxed">
-                          📱 Pembayaran online QRIS via Pakasir. Bayar sekarang setelah konfirmasi jadwal.
+                          📱 Pembayaran online QRIS via BorderPay. Bayar sekarang setelah konfirmasi jadwal.
                         </p>
                       )}
                     </div>
@@ -902,7 +902,7 @@ export default function MealPlannerPage() {
                 <div className="p-4 rounded-2xl border border-primary/20 bg-primary/5 flex items-center gap-3">
                   <QrCode size={18} className="text-primary" />
                   <div className="flex-1 text-left">
-                    <p className="text-xs font-bold text-primary">Pembayaran Online QRIS (Pakasir)</p>
+                    <p className="text-xs font-bold text-primary">Pembayaran Online QRIS (BorderPay)</p>
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       Total pembayaran online: <strong>Rp {qrisTotalCost.toLocaleString("id-ID")}</strong>. Link QRIS pembayaran masing-masing catering akan ditampilkan setelah Anda menekan tombol simpan.
                     </p>
@@ -1319,7 +1319,7 @@ export default function MealPlannerPage() {
                               )}
                               {(dayPlans[selectedDayIdx][`${key}Config`]?.paymentMethod ?? "CASH") === "QRIS" && (
                                 <p className="text-[9px] text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg p-2 leading-relaxed">
-                                  📱 Pembayaran online QRIS via Pakasir. Bayar sekarang setelah konfirmasi seluruh rencana jadwal.
+                                  📱 Pembayaran online QRIS via BorderPay. Bayar sekarang setelah konfirmasi seluruh rencana jadwal.
                                 </p>
                               )}
                             </div>
@@ -1481,7 +1481,7 @@ export default function MealPlannerPage() {
             </div>
 
             <div className="bg-orange-50 border border-orange-200 rounded-2xl p-3 text-[10px] text-orange-700 leading-relaxed text-left">
-              💡 Pembayaran diproses secara aman oleh <strong>Payment Gateway Pakasir</strong> milik masing-masing vendor katering. Status pesanan akan terkonfirmasi otomatis setelah pembayaran sukses.
+              💡 Pembayaran diproses secara aman oleh <strong>Payment Gateway BorderPay</strong>. Status pesanan akan terkonfirmasi otomatis setelah pembayaran sukses.
             </div>
 
             <Button

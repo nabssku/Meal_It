@@ -36,7 +36,7 @@ export async function acceptOrderAction(orderId: string): Promise<{ success: boo
     }
 
     // For cash orders, accept means moving to CONFIRMED → PROCESSING
-    // For Pakasir orders, they should already be CONFIRMED after webhook
+    // For BorderPay orders, they should already be CONFIRMED after webhook
     await prisma.order.update({
       where: { id: orderId },
       data: {
@@ -120,7 +120,7 @@ export async function rejectOrderAction(
       url: "/orders",
     }).catch((err) => console.error("Push notify error:", err));
 
-    // TODO: If paid via Pakasir, initiate refund (future feature)
+    // TODO: If paid via BorderPay, initiate refund (future feature)
 
     revalidatePath("/vendor/orders");
     revalidatePath("/orders");
