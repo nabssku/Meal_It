@@ -31,6 +31,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       clientSecret: process.env.KODELOKAL_CLIENT_SECRET,
       client: { token_endpoint_auth_method: "client_secret_basic" },
       checks: ["pkce", "state"],
+      // id_token KodeLokal hanya membawa sub, app_role, app_profile, global_role.
+      // Email/name/picture ada di endpoint UserInfo, jadi wajib ambil dari sana.
+      idToken: false,
       authorization: {
         params: { scope: "openid profile email offline_access" },
       },
