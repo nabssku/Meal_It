@@ -4,11 +4,11 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
+import { redirectStaleSession } from "@/lib/session-guard";
 
 export default async function HistoryPage() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) redirectStaleSession("/login");
 
   let mealPlans: Array<{
     id: string;

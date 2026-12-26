@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import Groq from "groq-sdk";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+import { getGroq } from "@/lib/groq";
 
 const GOAL_MAP: Record<string, string> = {
   weight_loss: "turun berat badan",
@@ -82,7 +80,7 @@ Data pengguna:
 - Alergi: ${user?.allergies?.length ? user.allergies.join(", ") : "tidak ada"}
 - ${planSummary}`;
 
-    const completion = await groq.chat.completions.create({
+    const completion = await getGroq().chat.completions.create({
       model: "llama-3.3-70b-versatile",
       messages: [
         { role: "system", content: systemPrompt },

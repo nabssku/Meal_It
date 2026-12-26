@@ -1,16 +1,9 @@
 "use server";
 
-import webpush from "web-push";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-
-const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
-const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || "";
-const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@mealit.com";
-
-if (vapidPublicKey && vapidPrivateKey) {
-  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
-}
+import { requireRole } from "@/lib/session-guard";
+import { broadcastPush, sendPushToUser, type PushPayload } from "@/lib/push";
 
 export async function subscribeToPushAction(subscription: {
   endpoint: string;
@@ -71,90 +64,20 @@ export async function unsubscribeFromPushAction(endpoint: string) {
   }
 }
 
-export async function sendPushNotificationAction(
-  userId: string,
-  payload: { title: string; body: string; url?: string }
-) {
+export async function sendPushNotificationAction(userId: string, payload: PushPayload) {
   try {
-    const subscriptions = await prisma.pushSubscription.findMany({
-      where: { userId },
-    });
-
-    if (subscriptions.length === 0) {
-      return { success: false, error: "No active push subscriptions found for this user" };
-    }
-
-    let successCount = 0;
-    let failCount = 0;
-
-    const payloadString = JSON.stringify(payload);
-
-    for (const sub of subscriptions) {
-      const pushSubscription = {
-        endpoint: sub.endpoint,
-        keys: {
-          p256dh: sub.p256dh,
-          auth: sub.auth,
-        },
-      };
-
-      try {
-        await webpush.sendNotification(pushSubscription, payloadString);
-        successCount++;
-      } catch (err: any) {
-        console.error("Failed to send push notification to endpoint:", sub.endpoint, err);
-        // Delete expired/invalid subscriptions
-        if (err.statusCode === 410 || err.statusCode === 404) {
-          await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
-        }
-        failCount++;
-      }
-    }
-
-    return { success: true, successCount, failCount };
+    await requireRole("admin");
+    return await sendPushToUser(userId, payload);
   } catch (error: any) {
     console.error("Error in sendPushNotificationAction:", error);
     return { success: false, error: error.message || "Failed to send notifications" };
   }
 }
 
-export async function broadcastPushNotificationAction(
-  payload: { title: string; body: string; url?: string }
-) {
+export async function broadcastPushNotificationAction(payload: PushPayload) {
   try {
-    const subscriptions = await prisma.pushSubscription.findMany();
-
-    if (subscriptions.length === 0) {
-      return { success: false, error: "No active subscriptions in the database" };
-    }
-
-    let successCount = 0;
-    let failCount = 0;
-
-    const payloadString = JSON.stringify(payload);
-
-    for (const sub of subscriptions) {
-      const pushSubscription = {
-        endpoint: sub.endpoint,
-        keys: {
-          p256dh: sub.p256dh,
-          auth: sub.auth,
-        },
-      };
-
-      try {
-        await webpush.sendNotification(pushSubscription, payloadString);
-        successCount++;
-      } catch (err: any) {
-        console.error("Failed to broadcast push notification to endpoint:", sub.endpoint, err);
-        if (err.statusCode === 410 || err.statusCode === 404) {
-          await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
-        }
-        failCount++;
-      }
-    }
-
-    return { success: true, successCount, failCount };
+    await requireRole("admin");
+    return await broadcastPush(payload);
   } catch (error: any) {
     console.error("Error in broadcastPushNotificationAction:", error);
     return { success: false, error: error.message || "Failed to broadcast notifications" };
@@ -163,6 +86,7 @@ export async function broadcastPushNotificationAction(
 
 export async function getActiveSubscribersCountAction() {
   try {
+    await requireRole("admin");
     const total = await prisma.pushSubscription.count();
     const uniqueUsers = await prisma.pushSubscription.groupBy({
       by: ["userId"],

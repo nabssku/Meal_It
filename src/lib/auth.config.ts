@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { resolveAccess } from "@/lib/access-policy";
 
 /**
  * Lightweight auth config — NO database imports.
@@ -15,6 +16,8 @@ export const authConfig: NextAuthConfig = {
     },
     session: {
         strategy: "jwt",
+        maxAge: 7 * 24 * 60 * 60, // sesi berakhir setelah 7 hari tidak aktif
+        updateAge: 24 * 60 * 60,
     },
     callbacks: {
         /**
@@ -34,90 +37,30 @@ export const authConfig: NextAuthConfig = {
             }
             return session;
         },
-        authorized({ auth, request: { nextUrl } }) {
-            const isLoggedIn = !!auth?.user;
-            const userRole = (auth?.user as any)?.role as string | undefined;
-            const pathname = nextUrl.pathname;
+        authorized({ auth, request }) {
+            const { nextUrl, method } = request;
+            const decision = resolveAccess({
+                pathname: nextUrl.pathname,
+                method,
+                isLoggedIn: !!auth?.user,
+                role: auth?.user?.role,
+            });
 
-            // Auth pages — redirect already-logged-in users to their dashboard
-            const isAuthPage = [
-                "/login",
-                "/admin/login",
-                "/vendor/login",
-                "/vendor/register",
-            ].some(path => pathname.startsWith(path));
-
-            if (isLoggedIn && isAuthPage) {
-                if (userRole === "vendor") {
-                    return Response.redirect(new URL("/vendor/dashboard", nextUrl));
-                } else if (userRole === "admin") {
-                    return Response.redirect(new URL("/admin/dashboard", nextUrl));
-                } else {
-                    return Response.redirect(new URL("/dashboard", nextUrl));
-                }
+            if (decision.type === "redirect") {
+                return Response.redirect(new URL(decision.to, nextUrl));
             }
-
-            // Other public paths — always allow
-            const isPublicPath = [
-                "/about",
-                "/help",
-                "/contact",
-                "/onboarding",
-            ].some(path => pathname.startsWith(path))
-                || pathname === "/"
-                || isAuthPage;
-
-            // API paths are always allowed
-            const isApiPath = pathname.startsWith("/api");
-
-            if (isPublicPath || isApiPath) {
-                return true;
+            if (decision.type === "deny") {
+                const isUnauthorized = decision.status === 401;
+                return Response.json(
+                    {
+                        error: isUnauthorized
+                            ? "Kamu harus login terlebih dahulu."
+                            : "Kamu tidak memiliki akses untuk aksi ini.",
+                        code: isUnauthorized ? "UNAUTHORIZED" : "FORBIDDEN",
+                    },
+                    { status: decision.status }
+                );
             }
-
-            const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
-            const isVendorPath = pathname === "/vendor" || pathname.startsWith("/vendor/");
-            const isUserPath = [
-                "/dashboard",
-                "/profile",
-                "/meal-planner",
-                "/wallet",
-                "/history",
-                "/menus",
-                "/vendors",
-                "/profile-setup",
-            ].some(path => pathname.startsWith(path));
-
-            if (isLoggedIn) {
-                if (userRole === "admin") {
-                    // Admins: block from user-only paths
-                    if (isUserPath) {
-                        return Response.redirect(new URL("/admin/dashboard", nextUrl));
-                    }
-                } else if (userRole === "vendor") {
-                    // Vendors: block from admin and user-only paths
-                    if (isAdminPath || isUserPath) {
-                        return Response.redirect(new URL("/vendor/dashboard", nextUrl));
-                    }
-                    // Vendors CAN access /vendor/* — allow through
-                } else {
-                    // Regular users: block from admin and vendor paths
-                    if (isAdminPath || isVendorPath) {
-                        return Response.redirect(new URL("/dashboard", nextUrl));
-                    }
-                }
-            } else {
-                // Not logged in: protect private paths
-                if (isAdminPath) {
-                    return Response.redirect(new URL("/admin/login", nextUrl));
-                }
-                if (isUserPath) {
-                    return Response.redirect(new URL("/login", nextUrl));
-                }
-                if (isVendorPath) {
-                    return Response.redirect(new URL("/vendor/login", nextUrl));
-                }
-            }
-
             return true;
         },
     },

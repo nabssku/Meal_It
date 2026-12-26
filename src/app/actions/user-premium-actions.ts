@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { requireUser } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { user_premium } from "@/flags";
@@ -8,6 +9,7 @@ import {
   createPayment,
   getPayment,
   simulatePayment,
+  isSimulationAllowed,
   makeReferenceId,
 } from "@/lib/borderpay";
 
@@ -162,12 +164,13 @@ export async function createUserPremiumBilling() {
  */
 export async function checkUserPremiumPaymentStatus(orderId: string) {
   try {
+    const actor = await requireUser();
     const sub = await prisma.userPremiumSubscription.findUnique({
       where: { orderId },
       include: { user: true },
     });
 
-    if (!sub) {
+    if (!sub || sub.userId !== actor.id) {
       return { success: false, message: "Transaksi tidak ditemukan." };
     }
 
@@ -197,8 +200,12 @@ export async function checkUserPremiumPaymentStatus(orderId: string) {
  */
 export async function simulateUserPremiumSandbox(orderId: string) {
   try {
+    if (!isSimulationAllowed()) {
+      return { success: false, message: "Simulasi pembayaran tidak tersedia." };
+    }
+    const actor = await requireUser();
     const sub = await prisma.userPremiumSubscription.findUnique({ where: { orderId } });
-    if (!sub) return { success: false, message: "Transaksi tidak ditemukan." };
+    if (!sub || sub.userId !== actor.id) return { success: false, message: "Transaksi tidak ditemukan." };
 
     // Tandai lunas di BorderPay (mode test) → memicu webhook payment.paid.
     try {

@@ -1,11 +1,9 @@
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
 import { Megaphone, CheckCircle2, XCircle, Eye } from "lucide-react";
 
 export default async function AdminAdsPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/admin/login");
+  await requireAdminPage();
 
   const ads = await prisma.advertisement.findMany({
     orderBy: { createdAt: "desc" },

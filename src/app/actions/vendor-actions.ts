@@ -2,7 +2,28 @@
 
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import { checkAndUpdateMealPlanStatus } from "./meal-actions";
+import type { z } from "zod";
+import { broadcastPush } from "@/lib/push";
+import { checkAndUpdateMealPlanStatus } from "@/lib/meal-plan-status";
+import { requireRole, requireUser, requireVendorAccess } from "@/lib/session-guard";
+import { cleanupUnusedImages } from "@/lib/storage";
+import { registerVendorSchema } from "@/lib/validations/auth";
+import { menuCreateSchema, menuUpdateSchema } from "@/lib/validations/menu";
+import {
+  advertisementSchema,
+  advertisementUpdateSchema,
+  vendorProfileSchema,
+} from "@/lib/validations/vendor";
+
+/**
+ * Argumen server action berasal dari browser, jadi tipe TypeScript-nya tidak
+ * menjamin apa pun saat runtime. Field di luar skema dibuang.
+ */
+function parseInput<T extends z.ZodType>(schema: T, data: unknown): z.output<T> {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+  return parsed.data;
+}
 
 export async function registerVendor(data: {
   email: string;
@@ -10,26 +31,24 @@ export async function registerVendor(data: {
   vendorName: string;
   password?: string;
 }) {
-  // Check if user exists
-  const existingUser = await prisma.user.findUnique({
-    where: { email: data.email },
+  const { email, name, password, vendorName } = parseInput(registerVendorSchema, data);
+
+  const existingUser = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+    select: { id: true },
   });
 
   if (existingUser) {
     throw new Error("Account with this email already exists");
   }
 
-  // Hash password if provided
-  let hashedPassword = undefined;
-  if (data.password) {
-    hashedPassword = await bcrypt.hash(data.password, 10);
-  }
+  const hashedPassword = await bcrypt.hash(password, 10);
 
   // Sequential creates with manual cleanup (PrismaNeonHttp doesn't support interactive transactions)
   const user = await prisma.user.create({
     data: {
-      email: data.email,
-      name: data.name,
+      email,
+      name,
       password: hashedPassword,
       role: "vendor",
       allergies: [],
@@ -42,7 +61,7 @@ export async function registerVendor(data: {
     vendor = await prisma.vendor.create({
       data: {
         userId: user.id,
-        name: data.vendorName,
+        name: vendorName,
       },
     });
   } catch (vendorError) {
@@ -51,7 +70,7 @@ export async function registerVendor(data: {
     throw vendorError;
   }
 
-  return { user, vendor };
+  return { vendorId: vendor.id };
 }
 
 export async function updateVendorProfile(data: {
@@ -74,11 +93,13 @@ export async function updateVendorProfile(data: {
   isDeliveryEnabled?: boolean;
   deliveryRadius?: number;
 }) {
-  const { vendorId, ...updateData } = data;
-  return await prisma.vendor.update({
-    where: { id: vendorId },
-    data: updateData,
+  const { actor, vendor } = await requireVendorAccess(data.vendorId);
+  const updated = await prisma.vendor.update({
+    where: { id: vendor.id },
+    data: parseInput(vendorProfileSchema, data),
   });
+  await cleanupUnusedImages([vendor.logo, vendor.banner], [vendor.userId, actor.id]);
+  return updated;
 }
 
 export async function addMenuItem(data: {
@@ -95,15 +116,12 @@ export async function addMenuItem(data: {
   stock?: number;
   tags?: string[];
 }) {
-  // Check if vendor plan is FREE and already has >= 5 menus
-  const vendor = await prisma.vendor.findUnique({
-    where: { id: data.vendorId },
-    select: { name: true, plan: true },
-  });
+  const { vendor } = await requireVendorAccess(data.vendorId);
+  const menuData = parseInput(menuCreateSchema, data);
 
-  if (!vendor || vendor.plan === "FREE") {
+  if (vendor.plan === "FREE") {
     const menuCount = await prisma.menu.count({
-      where: { vendorId: data.vendorId },
+      where: { vendorId: vendor.id },
     });
     if (menuCount >= 5) {
       throw new Error(
@@ -113,22 +131,35 @@ export async function addMenuItem(data: {
   }
 
   const newMenu = await prisma.menu.create({
-    data: {
-      ...data,
-    },
+    data: { ...menuData, vendorId: vendor.id },
   });
 
   // Broadcast push notification
-  if (vendor) {
-    const { broadcastPushNotificationAction } = await import("./push-actions");
-    await broadcastPushNotificationAction({
-      title: "Menu Baru Tersedia! 🍽️",
-      body: `${vendor.name} baru saja menambahkan menu baru: ${newMenu.name}. Cek sekarang!`,
-      url: `/vendors`,
-    }).catch((err) => console.error("Broadcast menu add notification failed:", err));
-  }
+  await broadcastPush({
+    title: "Menu Baru Tersedia! 🍽️",
+    body: `${vendor.name} baru saja menambahkan menu baru: ${newMenu.name}. Cek sekarang!`,
+    url: `/vendors`,
+  }).catch((err) => console.error("Broadcast menu add notification failed:", err));
 
   return newMenu;
+}
+
+async function requireMenuAccess(menuId: string) {
+  const menu = await prisma.menu.findUnique({
+    where: { id: String(menuId) },
+    select: { id: true, vendorId: true, image: true },
+  });
+  if (!menu) throw new Error("Menu tidak ditemukan.");
+  return { menu, ...(await requireVendorAccess(menu.vendorId)) };
+}
+
+async function requireAdvertisementAccess(adId: string) {
+  const ad = await prisma.advertisement.findUnique({
+    where: { id: String(adId) },
+    select: { id: true, vendorId: true, imageUrl: true },
+  });
+  if (!ad) throw new Error("Iklan tidak ditemukan.");
+  return { ad, ...(await requireVendorAccess(ad.vendorId)) };
 }
 
 export async function updateMenuItem(id: string, data: Partial<{
@@ -145,19 +176,32 @@ export async function updateMenuItem(id: string, data: Partial<{
   isAvailable: boolean;
   tags: string[];
 }>) {
-  return await prisma.menu.update({
-    where: { id },
-    data,
+  const { menu, actor, vendor } = await requireMenuAccess(id);
+  const updated = await prisma.menu.update({
+    where: { id: menu.id },
+    data: parseInput(menuUpdateSchema, data),
   });
+  await cleanupUnusedImages([menu.image], [vendor.userId, actor.id]);
+  return updated;
 }
 
 export async function deleteMenuItem(id: string) {
-  return await prisma.menu.delete({
-    where: { id },
+  const { menu, actor, vendor } = await requireMenuAccess(id);
+  const deleted = await prisma.menu.delete({
+    where: { id: menu.id },
   });
+  await cleanupUnusedImages([menu.image], [vendor.userId, actor.id]);
+  return deleted;
 }
 
 export async function updateOrderStatus(orderId: string, status: string) {
+  const order = await prisma.order.findUnique({
+    where: { id: String(orderId) },
+    select: { vendorId: true },
+  });
+  if (!order) throw new Error("Pesanan tidak ditemukan.");
+  await requireVendorAccess(order.vendorId);
+
   return await prisma.order.update({
     where: { id: orderId },
     data: { status },
@@ -165,6 +209,14 @@ export async function updateOrderStatus(orderId: string, status: string) {
 }
 
 export async function updateMealPlanItemStatusAction(itemId: string, status: string) {
+  await requireRole("vendor", "admin");
+  const item = await prisma.mealPlanItem.findUnique({
+    where: { id: String(itemId) },
+    select: { menu: { select: { vendorId: true } } },
+  });
+  if (!item) throw new Error("Item tidak ditemukan.");
+  await requireVendorAccess(item.menu.vendorId);
+
   const updated = await prisma.mealPlanItem.update({
     where: { id: itemId },
     data: { 
@@ -192,17 +244,14 @@ export async function createAdvertisementAction(data: {
   imageUrl?: string;
   targetUrl?: string;
 }) {
-  const vendor = await prisma.vendor.findUnique({
-    where: { id: data.vendorId },
-    select: { plan: true },
-  });
+  const { vendor } = await requireVendorAccess(data.vendorId);
 
-  if (!vendor || vendor.plan !== "PREMIUM") {
+  if (vendor.plan !== "PREMIUM") {
     throw new Error("Akses Ditolak: Hanya vendor dengan paket PREMIUM yang dapat memasang iklan.");
   }
 
   const ad = await prisma.advertisement.create({
-    data,
+    data: { ...parseInput(advertisementSchema, data), vendorId: vendor.id },
   });
 
   const { revalidatePath } = await import("next/cache");
@@ -221,10 +270,12 @@ export async function updateAdvertisementAction(
     isActive: boolean;
   }>
 ) {
+  const { ad: previous, actor, vendor } = await requireAdvertisementAccess(adId);
   const ad = await prisma.advertisement.update({
-    where: { id: adId },
-    data,
+    where: { id: previous.id },
+    data: parseInput(advertisementUpdateSchema, data),
   });
+  await cleanupUnusedImages([previous.imageUrl], [vendor.userId, actor.id]);
 
   const { revalidatePath } = await import("next/cache");
   revalidatePath("/dashboard");
@@ -233,9 +284,11 @@ export async function updateAdvertisementAction(
 }
 
 export async function deleteAdvertisementAction(adId: string) {
+  const { ad: previous, actor, vendor } = await requireAdvertisementAccess(adId);
   const ad = await prisma.advertisement.delete({
-    where: { id: adId },
+    where: { id: previous.id },
   });
+  await cleanupUnusedImages([previous.imageUrl], [vendor.userId, actor.id]);
 
   const { revalidatePath } = await import("next/cache");
   revalidatePath("/dashboard");
@@ -244,14 +297,14 @@ export async function deleteAdvertisementAction(adId: string) {
 }
 
 export async function submitReview(data: {
-  userId: string;
   vendorId: string;
   rating: number;
   comment?: string;
 }) {
-  const { userId, vendorId, rating, comment } = data;
+  const { id: userId } = await requireUser();
+  const { vendorId, rating, comment } = data;
 
-  if (!vendorId || !userId || rating < 1 || rating > 5) {
+  if (!vendorId || !(rating >= 1 && rating <= 5)) {
     throw new Error("Data review tidak valid");
   }
 

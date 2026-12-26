@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { askGroqForMealPlan, askGroqForMultiDayMealPlan } from "@/lib/groq";
 import { revalidatePath } from "next/cache";
+import { checkAndUpdateMealPlanStatus } from "@/lib/meal-plan-status";
+import { requireRole } from "@/lib/session-guard";
 import { createPayment, makeReferenceId } from "@/lib/borderpay";
 
 // ─────────────────────────────────────────────
@@ -813,10 +815,7 @@ export async function getMealPlanItemByPickupCode(
   error?: string;
 }> {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return { success: false, error: "Kamu harus login sebagai vendor." };
-    }
+    const actor = await requireRole("vendor", "admin");
 
     const item = await prisma.mealPlanItem.findUnique({
       where: { pickupCode },
@@ -832,7 +831,7 @@ export async function getMealPlanItemByPickupCode(
       },
     });
 
-    if (!item) {
+    if (!item || (actor.role !== "admin" && item.menu.vendor.userId !== actor.id)) {
       return { success: false, error: "Kode pickup tidak ditemukan. Pastikan kode sudah benar." };
     }
 
@@ -865,37 +864,6 @@ export async function getMealPlanItemByPickupCode(
   }
 }
 
-export async function checkAndUpdateMealPlanStatus(mealPlanId: string) {
-  try {
-    const mealPlan = await prisma.mealPlan.findUnique({
-      where: { id: mealPlanId },
-      include: { items: true },
-    });
-
-    if (!mealPlan) return;
-
-    const allCompleted = mealPlan.items.length > 0 && mealPlan.items.every(
-      (item) => item.status === "PICKED_UP" || item.status === "DELIVERED"
-    );
-
-    if (allCompleted) {
-      await prisma.mealPlan.update({
-        where: { id: mealPlanId },
-        data: { status: "COMPLETED" },
-      });
-    } else {
-      if (mealPlan.status === "COMPLETED") {
-        await prisma.mealPlan.update({
-          where: { id: mealPlanId },
-          data: { status: "PLANNED" },
-        });
-      }
-    }
-  } catch (error) {
-    console.error("[MealActions] checkAndUpdateMealPlanStatus error:", error);
-  }
-}
-
 // ─────────────────────────────────────────────
 // Confirm Meal Pickup (Vendor Action)
 // ─────────────────────────────────────────────
@@ -905,10 +873,7 @@ export async function confirmMealPickupAction(
   pickupCode: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return { success: false, error: "Unauthorized" };
-    }
+    const actor = await requireRole("vendor", "admin");
 
     // Verify vendor owns this menu item
     const item = await prisma.mealPlanItem.findUnique({
@@ -919,7 +884,7 @@ export async function confirmMealPickupAction(
       },
     });
 
-    if (!item) {
+    if (!item || (actor.role !== "admin" && item.menu.vendor.userId !== actor.id)) {
       return { success: false, error: "Item tidak ditemukan." };
     }
 

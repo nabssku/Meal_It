@@ -22,6 +22,7 @@ export const viewport = {
 export const metadata: Metadata = {
   title: "Meal It - Healthy & Affordable AI Meal Planner",
   description: "Plan your meals intelligently with AI while staying on budget.",
+  metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -39,11 +40,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Meal It - Healthy & Affordable AI Meal Planner",
     description: "Plan your meals intelligently with AI while staying on budget.",
-    url: "https://mealit.vercel.app",
+    url: "/",
     siteName: "Meal It",
     images: [
       {
-        url: "https://mealit.vercel.app/og-image.png",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "Meal It - AI Meal Planner",
@@ -56,7 +57,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Meal It - Healthy & Affordable AI Meal Planner",
     description: "Plan your meals intelligently with AI while staying on budget.",
-    images: ["https://mealit.vercel.app/og-image.png"],
+    images: ["/og-image.png"],
   },
 };
 

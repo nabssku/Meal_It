@@ -18,6 +18,7 @@ import PremiumBadge from "@/components/premium/PremiumBadge";
 import Button from "@/components/ui/Button";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { redirectStaleSession } from "@/lib/session-guard";
 import { redirect } from "next/navigation";
 import PwaInstallButton from "@/components/profile/PwaInstallButton";
 
@@ -25,7 +26,7 @@ export default async function ProfilePage() {
   const session = await auth();
 
   if (!session?.user) {
-    redirect("/login");
+    redirectStaleSession("/login");
   }
 
   let user = null;

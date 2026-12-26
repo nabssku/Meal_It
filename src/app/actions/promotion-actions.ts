@@ -3,8 +3,10 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { requireVendorAccess } from "@/lib/session-guard";
 
 export async function getPromotionsAction(vendorId: string) {
+  await requireVendorAccess(vendorId);
   return await prisma.promotion.findMany({
     where: { vendorId },
     orderBy: { createdAt: "desc" },
@@ -27,12 +29,9 @@ export async function createPromotionAction(data: {
   targetUserType?: string;
   isActive?: boolean;
 }) {
-  const vendor = await prisma.vendor.findUnique({
-    where: { id: data.vendorId },
-    select: { plan: true },
-  });
+  const { vendor } = await requireVendorAccess(data.vendorId);
 
-  if (!vendor || vendor.plan !== "PREMIUM") {
+  if (vendor.plan !== "PREMIUM") {
     throw new Error("Akses Ditolak: Hanya vendor dengan paket PREMIUM yang dapat membuat promo.");
   }
 
@@ -99,6 +98,7 @@ export async function updatePromotionAction(
   if (!promo) {
     throw new Error("Promo tidak ditemukan.");
   }
+  await requireVendorAccess(promo.vendorId);
 
   if (promo.vendor.plan !== "PREMIUM") {
     throw new Error("Akses Ditolak: Hanya vendor dengan paket PREMIUM yang dapat mengedit promo.");
@@ -144,6 +144,12 @@ export async function updatePromotionAction(
 }
 
 export async function deletePromotionAction(id: string) {
+  const existing = await prisma.promotion.findUnique({ where: { id }, select: { vendorId: true } });
+  if (!existing) {
+    throw new Error("Promo tidak ditemukan.");
+  }
+  await requireVendorAccess(existing.vendorId);
+
   const promo = await prisma.promotion.delete({
     where: { id },
   });

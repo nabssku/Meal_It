@@ -2,8 +2,11 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/session-guard";
+import { cleanupUnusedImages } from "@/lib/storage";
 
 export async function getAdminMetrics() {
+  await requireRole("admin");
   const totalUsers = await prisma.user.count();
   const totalVendors = await prisma.vendor.count({ where: { isActive: true } });
   const totalMenus = await prisma.menu.count();
@@ -24,6 +27,7 @@ export async function getAdminMetrics() {
 }
 
 export async function getAdminVendors() {
+  await requireRole("admin");
   return await prisma.vendor.findMany({
     include: {
       user: {
@@ -38,6 +42,7 @@ export async function getAdminVendors() {
 }
 
 export async function toggleVendorVerification(vendorId: string, currentStatus: boolean) {
+  await requireRole("admin");
   const updated = await prisma.vendor.update({
     where: { id: vendorId },
     data: { isVerified: !currentStatus }
@@ -47,6 +52,7 @@ export async function toggleVendorVerification(vendorId: string, currentStatus: 
 }
 
 export async function updateVendorPlan(vendorId: string, plan: string) {
+  await requireRole("admin");
   const updated = await prisma.vendor.update({
     where: { id: vendorId },
     data: { 
@@ -61,10 +67,11 @@ export async function updateVendorPlan(vendorId: string, plan: string) {
 }
 
 export async function deleteVendor(vendorId: string) {
+  await requireRole("admin");
   // First locate vendor userId
   const vendor = await prisma.vendor.findUnique({
     where: { id: vendorId },
-    select: { userId: true }
+    select: { userId: true, logo: true, banner: true, advertisements: { select: { imageUrl: true } } }
   });
 
   if (vendor) {
@@ -78,17 +85,31 @@ export async function deleteVendor(vendorId: string) {
   const deleted = await prisma.vendor.delete({
     where: { id: vendorId }
   });
+  if (vendor) {
+    await cleanupUnusedImages(
+      [vendor.logo, vendor.banner, ...vendor.advertisements.map((ad) => ad.imageUrl)],
+      [vendor.userId]
+    );
+  }
   revalidatePath("/admin/dashboard");
   return deleted;
 }
 
 export async function getAdminUsers() {
+  await requireRole("admin");
   return await prisma.user.findMany({
     orderBy: { createdAt: "desc" }
   });
 }
 
 export async function updateUserRole(userId: string, role: string) {
+  const actor = await requireRole("admin");
+  if (!["user", "vendor", "admin"].includes(role)) {
+    throw new Error("Role tidak dikenal.");
+  }
+  if (userId === actor.id) {
+    throw new Error("Kamu tidak dapat mengubah role akunmu sendiri.");
+  }
   const updated = await prisma.user.update({
     where: { id: userId },
     data: { role }
@@ -98,6 +119,7 @@ export async function updateUserRole(userId: string, role: string) {
 }
 
 export async function deleteUser(userId: string) {
+  await requireRole("admin");
   const deleted = await prisma.user.delete({
     where: { id: userId }
   });
@@ -106,6 +128,7 @@ export async function deleteUser(userId: string) {
 }
 
 export async function getAdminMenus() {
+  await requireRole("admin");
   return await prisma.menu.findMany({
     include: {
       vendor: {
@@ -117,6 +140,7 @@ export async function getAdminMenus() {
 }
 
 export async function toggleMenuAvailability(menuId: string, currentStatus: boolean) {
+  await requireRole("admin");
   const updated = await prisma.menu.update({
     where: { id: menuId },
     data: { isAvailable: !currentStatus }
@@ -127,15 +151,19 @@ export async function toggleMenuAvailability(menuId: string, currentStatus: bool
 }
 
 export async function deleteMenu(menuId: string) {
-  const deleted = await prisma.menu.delete({
-    where: { id: menuId }
+  await requireRole("admin");
+  const { vendor, ...deleted } = await prisma.menu.delete({
+    where: { id: menuId },
+    include: { vendor: { select: { userId: true } } }
   });
+  await cleanupUnusedImages([deleted.image], [vendor.userId]);
   revalidatePath("/admin/dashboard");
   revalidatePath("/menus");
   return deleted;
 }
 
 export async function getAdminUserAiPreferences() {
+  await requireRole("admin");
   return await prisma.user.findMany({
     select: {
       id: true,
@@ -163,6 +191,7 @@ export async function updateUserAiPreferences(
     preferences: string[];
   }
 ) {
+  await requireRole("admin");
   const updated = await prisma.user.update({
     where: { id: userId },
     data: {
@@ -183,6 +212,7 @@ export async function updateUserAiPreferences(
 // ─────────────────────────────────────────────
 
 export async function getSubscriptionPricing() {
+  await requireRole("admin");
   // Return active pricing, or create default if none exists
   let pricing = await prisma.subscriptionPricing.findFirst({
     where: { isActive: true },
@@ -210,8 +240,8 @@ export async function updateSubscriptionPricing(data: {
   price: number;
   description: string;
   durationDays: number;
-  adminUserId?: string;
 }) {
+  const actor = await requireRole("admin");
   const updated = await prisma.subscriptionPricing.update({
     where: { id: data.id },
     data: {
@@ -219,7 +249,7 @@ export async function updateSubscriptionPricing(data: {
       price: data.price,
       description: data.description,
       durationDays: data.durationDays,
-      updatedBy: data.adminUserId,
+      updatedBy: actor.id,
     },
   });
   revalidatePath("/admin/dashboard");
@@ -232,6 +262,7 @@ export async function updateSubscriptionPricing(data: {
 // ─────────────────────────────────────────────
 
 export async function getAdminSubscriptions() {
+  await requireRole("admin");
   return await prisma.vendorSubscription.findMany({
     include: {
       vendor: {
@@ -251,6 +282,7 @@ export async function getAdminSubscriptions() {
 // ─────────────────────────────────────────────
 
 export async function getAdminUsersWithPremium() {
+  await requireRole("admin");
   return await prisma.user.findMany({
     where: { role: "user" },
     orderBy: { createdAt: "desc" },
@@ -275,9 +307,9 @@ export async function getAdminUsersWithPremium() {
 
 export async function updateUserPremiumPlan(
   userId: string,
-  plan: string,
-  adminUserId?: string
+  plan: string
 ) {
+  await requireRole("admin");
   const isPremium = plan === "PREMIUM";
   const updated = await prisma.user.update({
     where: { id: userId },
@@ -297,6 +329,7 @@ export async function updateUserPremiumPlan(
 }
 
 export async function getUserPremiumPricingAdmin() {
+  await requireRole("admin");
   let pricing = await prisma.userPremiumPricing.findFirst({
     where: { isActive: true },
     orderBy: { updatedAt: "desc" },
@@ -330,8 +363,8 @@ export async function updateUserPremiumPricing(data: {
   description: string;
   durationDays: number;
   benefits: string[];
-  adminUserId?: string;
 }) {
+  const actor = await requireRole("admin");
   const updated = await prisma.userPremiumPricing.update({
     where: { id: data.id },
     data: {
@@ -340,7 +373,7 @@ export async function updateUserPremiumPricing(data: {
       description: data.description,
       durationDays: data.durationDays,
       benefits: data.benefits,
-      updatedBy: data.adminUserId,
+      updatedBy: actor.id,
     },
   });
   revalidatePath("/admin/user-premium");
@@ -349,6 +382,7 @@ export async function updateUserPremiumPricing(data: {
 }
 
 export async function getAdminUserPremiumSubscriptions() {
+  await requireRole("admin");
   return await prisma.userPremiumSubscription.findMany({
     include: {
       user: {

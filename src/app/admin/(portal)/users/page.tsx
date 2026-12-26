@@ -1,12 +1,10 @@
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
 import { Users, UserCheck, UserX, ShieldAlert, Crown } from "lucide-react";
 import UserPremiumToggle from "./UserPremiumToggle";
 
 export default async function AdminUsersPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/admin/login");
+  await requireAdminPage();
 
   const users = await prisma.user.findMany({
     where: { role: "user" },

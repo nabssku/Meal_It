@@ -1,0 +1,493 @@
+{
+  "info": {
+    "name": "Meal-It — Tahap 4 (Menu CRUD, Validasi & Error)",
+    "description": "Koleksi pengujian API Tahap 4 Meal-It.\n\nCara pakai:\n1. Jalankan server (npm run dev) atau gunakan URL deployment, ubah variable baseUrl.\n2. Folder 1 & 4 bisa dijalankan tanpa login.\n3. Untuk folder 2 & 3 (POST/PATCH/DELETE /api/menus), login dulu sebagai vendor (punya profil vendor) atau admin, lalu salin cookie sesi (authjs.session-token atau __Secure-authjs.session-token) ke cookie jar/header Cookie Postman.\n4. Jalankan lewat Collection Runner atau satu per satu; variable menuId terisi otomatis dari respons POST.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "menuId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Menus — Read (publik)",
+      "item": [
+        {
+          "name": "GET /api/menus — list (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Body berisi array menus dan total', () => {",
+                  "    pm.expect(body.menus).to.be.an('array');",
+                  "    pm.expect(body.total).to.be.a('number');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus"
+          }
+        },
+        {
+          "name": "GET /api/menus — filter & search (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body berisi array menus', () => {",
+                  "  pm.expect(pm.response.json().menus).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus?search=nasi&available=true&limit=10"
+          }
+        },
+        {
+          "name": "GET /api/menus?limit=999 — validasi (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Format error konsisten', () => {",
+                  "    pm.expect(body.error).to.be.a('string');",
+                  "    pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "    pm.expect(body.details).to.be.an('array');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus?limit=999"
+          }
+        },
+        {
+          "name": "GET /api/menus?available=maybe — validasi (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => {",
+                  "  pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus?available=maybe"
+          }
+        },
+        {
+          "name": "GET /api/menus/[id] — tidak ditemukan (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus/does-not-exist"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Menus — CRUD lengkap (butuh cookie vendor/admin)",
+      "item": [
+        {
+          "name": "POST /api/menus — create (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Respons berisi menu dengan id', () => {",
+                  "    pm.expect(body.menu).to.be.an('object');",
+                  "    pm.expect(body.menu.id).to.be.a('string');",
+                  "  });",
+                  "  pm.collectionVariables.set('menuId', body.menu.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nasi Ayam Geprek {{$randomInt}}\",\n  \"description\": \"Nasi, ayam geprek, sambal bawang\",\n  \"price\": 18000,\n  \"calories\": 520,\n  \"protein\": 28,\n  \"fat\": 18,\n  \"carbs\": 60,\n  \"image\": \"https://res.cloudinary.com/demo/image/upload/menu.jpg\",\n  \"tags\": [\"Pedas\", \"HighProtein\"],\n  \"isAvailable\": true,\n  \"stock\": 20,\n  \"category\": \"tinggi protein\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus"
+          }
+        },
+        {
+          "name": "GET /api/menus/{{menuId}} — detail (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Menu sesuai id', () => {",
+                  "    pm.expect(body.menu.id).to.eql(pm.collectionVariables.get('menuId'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus/{{menuId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/menus/{{menuId}} — update valid (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Harga berubah menjadi 18000 dan isAvailable false', () => {",
+                  "    pm.expect(body.menu.price).to.eql(18000);",
+                  "    pm.expect(body.menu.isAvailable).to.eql(false);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 18000,\n  \"isAvailable\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus/{{menuId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/menus/{{menuId}} — harga negatif (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Details menyebut field price', () => {",
+                  "    pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "    pm.expect(body.details.some(d => d.field === 'price')).to.eql(true);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": -1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus/{{menuId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/menus/{{menuId}} — body kosong (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code VALIDATION_ERROR', () => {",
+                  "  pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus/{{menuId}}"
+          }
+        },
+        {
+          "name": "DELETE /api/menus/{{menuId}} — hapus (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus/{{menuId}}"
+          }
+        },
+        {
+          "name": "GET /api/menus/{{menuId}} — setelah dihapus (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Code NOT_FOUND', () => {",
+                  "  pm.expect(pm.response.json().code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/menus/{{menuId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Menus — Auth & validasi body",
+      "item": [
+        {
+          "name": "POST /api/menus — tanpa sesi (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Code UNAUTHORIZED', () => {",
+                  "  pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Menu Tanpa Login\",\n  \"price\": 10000,\n  \"calories\": 300,\n  \"protein\": 10\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus"
+          }
+        },
+        {
+          "name": "POST /api/menus — body invalid (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Details berisi field name, price, calories', () => {",
+                  "    const fields = body.details.map(d => d.field);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "    pm.expect(fields).to.include('name');",
+                  "    pm.expect(fields).to.include('price');",
+                  "    pm.expect(fields).to.include('calories');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"price\": -1000,\n  \"calories\": \"abc\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus"
+          }
+        },
+        {
+          "name": "PATCH /api/menus/[id] — JSON rusak (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code INVALID_JSON', () => {",
+                  "  pm.expect(pm.response.json().code).to.eql('INVALID_JSON');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{invalid",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/menus/does-not-exist"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Endpoint existing (review, webhook, tracking)",
+      "item": [
+        {
+          "name": "GET /api/reviews/tidak-ada (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body berisi reviews kosong', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.reviews).to.be.an('array');",
+                  "  pm.expect(body.avgRating).to.eql(0);",
+                  "  pm.expect(body.totalReviews).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reviews/tidak-ada"
+          }
+        },
+        {
+          "name": "POST /api/webhook/borderpay — tanpa token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/webhook/borderpay"
+          }
+        },
+        {
+          "name": "GET /api/orders/[id]/track — 401 tanpa sesi / 404 dengan sesi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 atau 404', () => {",
+                  "  pm.expect([401, 404]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/does-not-exist/track"
+          }
+        }
+      ]
+    }
+  ]
+}

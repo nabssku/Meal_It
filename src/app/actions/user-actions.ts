@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { emailSchema } from "@/lib/validations/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -171,11 +172,14 @@ export async function updateUserProfileAction(data: { name: string; email: strin
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
 
+  const email = emailSchema.safeParse(data.email);
+  if (!email.success) throw new Error(email.error.issues[0].message);
+
   const updatedUser = await prisma.user.update({
     where: { id: session.user.id },
     data: {
       name: data.name,
-      email: data.email,
+      email: email.data,
     },
   });
 

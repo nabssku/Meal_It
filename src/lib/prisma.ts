@@ -24,14 +24,15 @@ function getPrismaClient(): PrismaClient {
 
   const client = new PrismaClient({
     adapter,
+    // Hash password tidak ikut terbaca kecuali diminta eksplisit lewat `select`.
+    omit: { user: { password: true } },
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = client;
-  }
+  // Disimpan juga di produksi: tanpa ini setiap akses `prisma.*` membuat Pool baru.
+  globalForPrisma.prisma = client as unknown as PrismaClient;
 
-  return client;
+  return globalForPrisma.prisma;
 }
 
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {

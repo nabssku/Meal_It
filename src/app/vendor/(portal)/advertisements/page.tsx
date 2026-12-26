@@ -20,6 +20,8 @@ import {
   updateAdvertisementAction, 
   deleteAdvertisementAction 
 } from "@/app/actions/vendor-actions";
+import { uploadImage } from "@/lib/upload-client";
+import { UPLOAD_ACCEPT } from "@/lib/validations/upload";
 import Link from "next/link";
 
 export default function VendorAdvertisementsPage() {
@@ -69,22 +71,13 @@ export default function VendorAdvertisementsPage() {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) {
       setUploadingImage(true);
       setMessage({ text: "", type: "" });
       try {
-        const body = new FormData();
-        body.append("file", file);
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body,
-        });
-        const data = await res.json();
-        if (data.url) {
-          setForm(prev => ({ ...prev, imageUrl: data.url }));
-        } else {
-          throw new Error(data.error || "Gagal mengunggah foto");
-        }
+        const url = await uploadImage(file, "ad", form.imageUrl);
+        setForm(prev => ({ ...prev, imageUrl: url }));
       } catch (err: any) {
         setMessage({ text: err.message || "Failed to upload image", type: "error" });
       } finally {
@@ -232,7 +225,7 @@ export default function VendorAdvertisementsPage() {
                       type="file" 
                       ref={fileInputRef} 
                       onChange={handleFileChange} 
-                      accept="image/*" 
+                      accept={UPLOAD_ACCEPT} 
                       className="hidden" 
                     />
                     

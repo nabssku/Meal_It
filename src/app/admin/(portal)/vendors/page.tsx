@@ -1,11 +1,9 @@
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
 import { Store, CheckCircle2, XCircle, Crown, Star } from "lucide-react";
 
 export default async function AdminVendorsPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/admin/login");
+  await requireAdminPage();
 
   const vendors = await prisma.vendor.findMany({
     orderBy: { createdAt: "desc" },

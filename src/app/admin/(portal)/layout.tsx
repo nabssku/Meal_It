@@ -1,6 +1,5 @@
 import React from "react";
-import { auth } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { redirectStaleSession, requireAdminPage } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
 import { AdminLayoutClient } from "./AdminLayoutClient";
 
@@ -9,20 +8,14 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/admin/login");
-  }
+  const actor = await requireAdminPage();
 
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { role: true, name: true, email: true },
+    where: { id: actor.id },
+    select: { name: true, email: true },
   });
 
-  if (user?.role !== "admin") {
-    redirect("/dashboard");
-  }
+  if (!user) redirectStaleSession("/admin/login");
 
   return (
     <AdminLayoutClient

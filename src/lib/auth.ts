@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { authConfig } from "@/lib/auth.config";
+import { emailSchema } from "@/lib/validations/auth";
 
 /**
  * KodeLokal SSO (OIDC). Auth server: https://auth.kodelokal.store
@@ -56,16 +57,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
+        const { email, password } = credentials ?? {};
+        if (typeof email !== "string" || typeof password !== "string" || !password) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-        });
+        const select = { id: true, name: true, email: true, image: true, password: true } as const;
+        let user = await prisma.user.findUnique({ where: { email }, select });
+        if (!user) {
+          // Email pendaftar baru disimpan dalam huruf kecil.
+          const normalized = emailSchema.safeParse(email);
+          if (normalized.success) {
+            user = await prisma.user.findUnique({ where: { email: normalized.data }, select });
+          }
+        }
 
         if (!user || !user.password) return null;
 
         const isValid = await bcrypt.compare(
-          credentials.password as string,
+          password,
           user.password
         );
 
@@ -138,13 +146,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (account?.provider === "kodelokal") {
           token.appRole = (user as any).appRole;
         }
-      } else if (token.sub && !token.role) {
-        // Token lama tanpa role — ambil ulang dari DB.
+      } else if (token.sub) {
+        // Role selalu disegarkan dari DB agar perubahan role langsung berlaku.
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub },
           select: { role: true },
         });
-        token.role = dbUser?.role ?? "user";
+        if (!dbUser) return null; // akun sudah dihapus: sesi dibatalkan
+        token.role = dbUser.role;
       }
       return token;
     },

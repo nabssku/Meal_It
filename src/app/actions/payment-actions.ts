@@ -2,10 +2,12 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireVendorAccess } from "@/lib/session-guard";
 import {
   createPayment,
   getPayment,
   simulatePayment,
+  isSimulationAllowed,
   makeReferenceId,
 } from "@/lib/borderpay";
 
@@ -29,6 +31,7 @@ async function getActivePricing() {
  */
 export async function createBorderPayBilling(vendorId: string) {
   try {
+    await requireVendorAccess(vendorId);
     const pricing = await getActivePricing();
     const amount = pricing.price;
     const orderId = makeReferenceId("SUB", vendorId);
@@ -79,6 +82,7 @@ export async function checkBorderPayPaymentStatus(orderId: string) {
     if (!sub) {
       return { success: false, message: "Transaksi tidak ditemukan." };
     }
+    await requireVendorAccess(sub.vendorId);
 
     if (sub.status === "ACTIVE") {
       return { success: true, status: "ACTIVE", message: "Pembayaran sudah diverifikasi." };
@@ -107,10 +111,14 @@ export async function checkBorderPayPaymentStatus(orderId: string) {
  */
 export async function simulateBorderPaySandbox(orderId: string) {
   try {
+    if (!isSimulationAllowed()) {
+      return { success: false, message: "Simulasi pembayaran tidak tersedia." };
+    }
     const sub = await prisma.vendorSubscription.findUnique({ where: { orderId } });
     if (!sub) {
       return { success: false, message: "Transaksi tidak ditemukan." };
     }
+    await requireVendorAccess(sub.vendorId);
 
     // Tandai lunas di BorderPay (mode test) → memicu webhook payment.paid.
     try {

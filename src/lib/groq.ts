@@ -1,9 +1,12 @@
 import "server-only";
 import Groq from "groq-sdk";
 
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY
-});
+let client: Groq | undefined;
+
+/** Dibuat saat dipakai, supaya build tidak membutuhkan GROQ_API_KEY. */
+export function getGroq() {
+  return (client ??= new Groq({ apiKey: process.env.GROQ_API_KEY }));
+}
 
 export interface GroqMealPlanResponse {
   breakfast: string; // menu id 
@@ -17,7 +20,7 @@ export interface GroqMealPlanResponse {
  * from the available menus, within the given budget and user constraints.
  */
 export async function askGroqForMealPlan(prompt: string): Promise<string> {
-  const completion = await groq.chat.completions.create({
+  const completion = await getGroq().chat.completions.create({
     model: "llama-3.3-70b-versatile",
     messages: [
       {
@@ -52,7 +55,7 @@ Format respons yang diharapkan:
  * Asks the Groq AI to select multi-day breakfast, lunch, and dinner recommendations.
  */
 export async function askGroqForMultiDayMealPlan(prompt: string): Promise<string> {
-  const completion = await groq.chat.completions.create({
+  const completion = await getGroq().chat.completions.create({
     model: "llama-3.3-70b-versatile",
     messages: [
       {

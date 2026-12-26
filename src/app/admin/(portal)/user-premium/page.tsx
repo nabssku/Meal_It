@@ -1,5 +1,4 @@
-import { auth } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { requireAdminPage } from "@/lib/session-guard";
 import { Crown, Users, CreditCard, CheckCircle2, Clock } from "lucide-react";
 import {
   getUserPremiumPricingAdmin,
@@ -9,8 +8,7 @@ import {
 import UserPremiumPricingForm from "./UserPremiumPricingForm";
 
 export default async function AdminUserPremiumPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/admin/login");
+  await requireAdminPage();
 
   const [pricing, users, subscriptions] = await Promise.all([
     getUserPremiumPricingAdmin(),
@@ -89,7 +87,6 @@ export default async function AdminUserPremiumPage() {
         <div className="p-6">
           <UserPremiumPricingForm
             initialPricing={pricing}
-            adminUserId={(session.user as any).id || ""}
           />
         </div>
       </div>

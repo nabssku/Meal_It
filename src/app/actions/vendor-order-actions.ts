@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { sendPushNotificationAction } from "@/app/actions/push-actions";
+import { sendPushToUser } from "@/lib/push";
 
 // Helper: get vendor ID from session
 async function getVendorId(): Promise<string | null> {
@@ -54,7 +54,7 @@ export async function acceptOrderAction(orderId: string): Promise<{ success: boo
     });
 
     // Send push notification to user
-    await sendPushNotificationAction(order.userId, {
+    await sendPushToUser(order.userId, {
       title: "Pesanan Diproses 🍳",
       body: `Pesananmu telah diterima oleh ${order.vendor.name} dan sedang disiapkan.`,
       url: "/orders",
@@ -114,7 +114,7 @@ export async function rejectOrderAction(
     });
 
     // Send push notification to user
-    await sendPushNotificationAction(order.userId, {
+    await sendPushToUser(order.userId, {
       title: "Pesanan Ditolak 😞",
       body: `Pesananmu di ${order.vendor.name} ditolak. Alasan: ${reason.trim()}`,
       url: "/orders",
@@ -182,7 +182,7 @@ export async function updateOrderTrackingAction(
     });
 
     // Send push notification to user
-    await sendPushNotificationAction(order.userId, {
+    await sendPushToUser(order.userId, {
       title: "Update Pengantaran 🚚",
       body: statusMessages[trackingStatus] || "Status pesananmu diperbarui.",
       url: "/orders",
@@ -231,7 +231,7 @@ export async function markOrderReadyAction(orderId: string): Promise<{ success: 
     });
 
     // Send push notification to user
-    await sendPushNotificationAction(order.userId, {
+    await sendPushToUser(order.userId, {
       title: "Pesanan Siap Diambil! 📍",
       body: `Menu sehatmu di ${order.vendor.name} sudah siap. Silakan ambil pesananmu.`,
       url: "/orders",
@@ -287,7 +287,7 @@ export async function completeDeliveryAction(orderId: string): Promise<{ success
       ? "Makanan telah berhasil diantarkan. Nikmati hidangan sehatmu!"
       : "Makanan telah selesai diambil. Terima kasih!";
 
-    await sendPushNotificationAction(order.userId, {
+    await sendPushToUser(order.userId, {
       title: "Pesanan Selesai! 🎉",
       body: msg,
       url: "/orders",

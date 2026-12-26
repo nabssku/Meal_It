@@ -1,6 +1,6 @@
 import React from "react";
 import { auth } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { redirectStaleSession } from "@/lib/session-guard";
 import VendorSidebar from "@/components/vendor/VendorSidebar";
 import { prisma } from "@/lib/prisma";
 
@@ -12,7 +12,7 @@ export default async function VendorPortalLayout({
   const session = await auth();
 
   if (!session?.user) {
-    redirect("/vendor/login");
+    redirectStaleSession("/vendor/login");
   }
 
   // Check if user is a vendor
@@ -23,7 +23,7 @@ export default async function VendorPortalLayout({
 
   if (user?.role !== "vendor" || !user.vendor) {
     if (user?.role !== "admin") {
-      redirect("/login");
+      redirectStaleSession("/vendor/login");
     }
   }
 

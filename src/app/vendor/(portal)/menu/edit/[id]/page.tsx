@@ -21,6 +21,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { updateMenuItem } from "@/app/actions/vendor-actions";
+import { uploadImage } from "@/lib/upload-client";
+import { UPLOAD_ACCEPT } from "@/lib/validations/upload";
 import { getMenuByIdAction } from "@/app/actions/meal-actions";
 
 export default function EditMenuItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -90,23 +92,14 @@ export default function EditMenuItemPage({ params }: { params: Promise<{ id: str
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) {
       setUploadingImage(true);
       setError("");
       setSuccess("");
       try {
-        const body = new FormData();
-        body.append("file", file);
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body,
-        });
-        const data = await res.json();
-        if (data.url) {
-          setFormData(prev => ({ ...prev, image: data.url }));
-        } else {
-          throw new Error(data.error || "Gagal mengunggah foto");
-        }
+        const url = await uploadImage(file, "menu", formData.image);
+        setFormData(prev => ({ ...prev, image: url }));
       } catch (err: any) {
         setError(err.message || "Failed to upload image");
       } finally {
@@ -323,7 +316,7 @@ export default function EditMenuItemPage({ params }: { params: Promise<{ id: str
                   type="file" 
                   ref={fileInputRef} 
                   onChange={handleFileChange} 
-                  accept="image/*" 
+                  accept={UPLOAD_ACCEPT} 
                   className="hidden" 
                 />
                 

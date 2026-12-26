@@ -1,13 +1,11 @@
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
 import { getActiveSubscribersCountAction } from "@/app/actions/push-actions";
 import { Bell, ShieldAlert, Users, Send } from "lucide-react";
 import NotificationFormClient from "./NotificationFormClient";
 
 export default async function AdminNotificationsPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/admin/login");
+  await requireAdminPage();
 
   // Fetch users for target dropdown
   const users = await prisma.user.findMany({

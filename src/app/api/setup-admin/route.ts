@@ -1,50 +1,42 @@
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { timingSafeEqual } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { handleRouteError, jsonNotFound, jsonValidationError } from "@/lib/api";
+import { prisma } from "@/lib/prisma";
+import { formatZodIssues } from "@/lib/validations/menu";
+import { registerUserSchema } from "@/lib/validations/auth";
 
-// TEMPORARY endpoint to create admin account — DELETE AFTER USE
-export async function GET() {
-  const SECRET = "mealit-setup-2024";
-  
+function isValidSecret(given: string | null) {
+  const expected = process.env.SETUP_ADMIN_SECRET;
+  if (!expected || expected.length < 32 || !given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * POST /api/setup-admin
+ * Membuat admin pertama. Mati (404) kecuali SETUP_ADMIN_SECRET (min. 32 karakter)
+ * diset dan dikirim lewat header x-setup-secret. Tidak bisa mengubah akun yang
+ * sudah ada. Hapus env tersebut setelah dipakai.
+ */
+export async function POST(req: NextRequest) {
+  if (!isValidSecret(req.headers.get("x-setup-secret"))) return jsonNotFound();
+
   try {
-    const password = await bcrypt.hash("Admin@Mealit123", 10);
-    
-    const existing = await prisma.user.findUnique({ 
-      where: { email: "admin@mealit.com" } 
+    const parsed = registerUserSchema.safeParse({
+      email: process.env.ADMIN_EMAIL,
+      password: process.env.ADMIN_PASSWORD,
+      name: "Superadmin",
     });
+    if (!parsed.success) return jsonValidationError(formatZodIssues(parsed.error));
 
-    if (existing) {
-      await prisma.user.update({
-        where: { email: "admin@mealit.com" },
-        data: { role: "admin", password, name: "Superadmin" },
-      });
-      return NextResponse.json({ 
-        success: true, 
-        message: "Admin updated",
-        email: "admin@mealit.com",
-        password: "Admin@Mealit123"
-      });
-    }
-
+    const { email, name, password } = parsed.data;
     await prisma.user.create({
-      data: {
-        email: "admin@mealit.com",
-        name: "Superadmin",
-        password,
-        role: "admin",
-        allergies: [],
-        preferences: [],
-      },
+      data: { email, name, password: await bcrypt.hash(password, 10), role: "admin" },
     });
-
-    return NextResponse.json({ 
-      success: true, 
-      message: "Admin created successfully!",
-      email: "admin@mealit.com",
-      password: "Admin@Mealit123",
-      note: "DELETE this file after use: src/app/api/setup-admin/route.ts"
-    });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true }, { status: 201 });
+  } catch (error) {
+    return handleRouteError(error);
   }
 }

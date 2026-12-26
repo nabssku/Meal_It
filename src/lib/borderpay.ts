@@ -20,6 +20,14 @@ function getApiKey(): string {
   return key;
 }
 
+/** Simulasi bayar hanya untuk development atau API key sandbox. */
+export function isSimulationAllowed() {
+  return (
+    process.env.NODE_ENV !== "production" ||
+    !!process.env.BORDERPAY_API_KEY?.startsWith("bp_test_")
+  );
+}
+
 export type BorderPayMethod = "qris" | "va" | "ewallet";
 
 export interface CreatePaymentInput {

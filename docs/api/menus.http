@@ -1,0 +1,116 @@
+@baseUrl = http://localhost:3000
+@sessionCookie = authjs.session-token=ISI_COOKIE_SESI_VENDOR_ATAU_ADMIN
+@menuId = ISI_ID_MENU
+
+### 1. GET /api/menus — list menu (200)
+GET {{baseUrl}}/api/menus
+
+### 2. GET /api/menus — filter + pencarian + limit (200)
+GET {{baseUrl}}/api/menus?search=nasi&available=true&limit=10
+
+### 3. GET /api/menus — limit di luar batas (400 VALIDATION_ERROR)
+GET {{baseUrl}}/api/menus?limit=999
+
+### 4. GET /api/menus — nilai available salah (400 VALIDATION_ERROR)
+GET {{baseUrl}}/api/menus?available=maybe
+
+### 5. GET /api/menus/[id] — id tidak ada (404 NOT_FOUND)
+GET {{baseUrl}}/api/menus/does-not-exist
+
+### 6. POST /api/menus — tanpa cookie sesi (401 UNAUTHORIZED)
+POST {{baseUrl}}/api/menus
+Content-Type: application/json
+
+{
+  "name": "Nasi Ayam Geprek",
+  "price": 18000,
+  "calories": 520,
+  "protein": 28
+}
+
+### 7. POST /api/menus — body invalid (400 VALIDATION_ERROR)
+POST {{baseUrl}}/api/menus
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+
+{
+  "name": "",
+  "price": -1000,
+  "calories": "abc"
+}
+
+### 8. POST /api/menus — valid (201 Created)
+# Simpan id dari respons, lalu pakai sebagai @menuId
+POST {{baseUrl}}/api/menus
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+
+{
+  "name": "Nasi Ayam Geprek",
+  "description": "Nasi, ayam geprek, sambal bawang",
+  "price": 18000,
+  "calories": 520,
+  "protein": 28,
+  "fat": 18,
+  "carbs": 60,
+  "image": "https://res.cloudinary.com/demo/image/upload/menu.jpg",
+  "tags": ["Pedas", "HighProtein"],
+  "isAvailable": true,
+  "stock": 20,
+  "category": "tinggi protein"
+}
+
+### 9. GET /api/menus/[id] — detail (200)
+GET {{baseUrl}}/api/menus/{{menuId}}
+
+### 10. PATCH /api/menus/[id] — update valid (200)
+PATCH {{baseUrl}}/api/menus/{{menuId}}
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+
+{
+  "price": 18000,
+  "isAvailable": false
+}
+
+### 11. PATCH /api/menus/[id] — update invalid (400 VALIDATION_ERROR)
+PATCH {{baseUrl}}/api/menus/{{menuId}}
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+
+{
+  "price": -1
+}
+
+### 12. PATCH /api/menus/[id] — body kosong (400 VALIDATION_ERROR)
+PATCH {{baseUrl}}/api/menus/{{menuId}}
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+
+{}
+
+### 13. PATCH /api/menus/[id] — JSON rusak (400 INVALID_JSON)
+PATCH {{baseUrl}}/api/menus/does-not-exist
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+
+{invalid
+
+### 14. DELETE /api/menus/[id] — hapus (204 No Content)
+DELETE {{baseUrl}}/api/menus/{{menuId}}
+Cookie: {{sessionCookie}}
+
+### 15. GET /api/menus/[id] — setelah dihapus (404 NOT_FOUND)
+GET {{baseUrl}}/api/menus/{{menuId}}
+
+### 16. Endpoint existing: GET /api/reviews/[vendorId] (200)
+GET {{baseUrl}}/api/reviews/tidak-ada
+
+### 17. Endpoint existing: POST /api/webhook/borderpay tanpa token (401)
+POST {{baseUrl}}/api/webhook/borderpay
+Content-Type: application/json
+
+{}
+
+### 18. Endpoint existing: GET /api/orders/[id]/track tanpa sesi (401)
+GET {{baseUrl}}/api/orders/does-not-exist/track

@@ -1,0 +1,308 @@
+// Meal-It ERD — bisa diimpor langsung ke https://dbdiagram.io/d
+// Sumber: prisma/schema.prisma (21 model)
+
+Table User {
+  id varchar [pk]
+  name varchar
+  email varchar [unique]
+  emailVerified timestamp
+  image varchar
+  password varchar
+  role varchar [default: 'user', note: '"user" | "vendor" | "admin"']
+  gender varchar
+  age integer
+  height double
+  weight double
+  activityLevel varchar
+  bodyGoal varchar
+  address varchar
+  latitude double
+  longitude double
+  dailyBudget integer [default: 50000]
+  walletBalance integer [default: 0]
+  plannerPeriod varchar [default: 'daily']
+  allergies varchar[]
+  preferences varchar[]
+  premiumPlan varchar [default: 'FREE']
+  premiumStatus varchar [default: 'INACTIVE']
+  premiumExpiresAt timestamp
+  premiumOrderId varchar
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table Account {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  type varchar
+  provider varchar
+  providerAccountId varchar
+  refresh_token text
+  access_token text
+  expires_at integer
+  token_type varchar
+  scope varchar
+  id_token text
+  session_state varchar
+}
+
+Table Session {
+  id varchar [pk]
+  sessionToken varchar [unique]
+  userId varchar [ref: > User.id]
+  expires timestamp
+}
+
+Table Vendor {
+  id varchar [pk]
+  userId varchar [unique, ref: - User.id]
+  name varchar
+  description varchar
+  logo varchar
+  banner varchar
+  address varchar
+  city varchar
+  contact varchar
+  category varchar
+  openingHours varchar
+  isVerified boolean [default: false]
+  isActive boolean [default: true]
+  rating double [default: 0]
+  latitude double
+  longitude double
+  pakasirSlug varchar
+  pakasirApiKey varchar
+  deliveryFee integer [default: 0]
+  isDeliveryEnabled boolean [default: false]
+  deliveryRadius double
+  plan varchar [default: 'FREE']
+  subscriptionStatus varchar [default: 'INACTIVE']
+  subscriptionExpiresAt timestamp
+  subscriptionOrderId varchar
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table Menu {
+  id varchar [pk]
+  name varchar
+  description varchar
+  price integer
+  calories integer
+  protein integer
+  fat integer
+  carbs integer
+  image varchar
+  tags varchar[]
+  isAvailable boolean [default: true]
+  stock integer
+  category varchar
+  vendorId varchar [ref: > Vendor.id]
+}
+
+Table MealPlanPackage {
+  id varchar [pk]
+  vendorId varchar [ref: > Vendor.id]
+  name varchar
+  description varchar
+  price integer
+  duration integer
+  totalCalories integer
+  category varchar
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table MealPlanPackageItem {
+  id varchar [pk]
+  packageId varchar [ref: > MealPlanPackage.id]
+  menuId varchar [ref: > Menu.id]
+  dayNumber integer
+  mealType varchar
+}
+
+Table Order {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  vendorId varchar [ref: > Vendor.id]
+  totalAmount integer
+  status varchar [default: 'PENDING']
+  paymentMethod varchar
+  paymentStatus varchar [default: 'PENDING']
+  notes varchar
+  deliveryMethod varchar [default: 'PICKUP']
+  deliveryFee integer [default: 0]
+  deliveryAddress varchar
+  deliveryLat double
+  deliveryLng double
+  rejectionReason varchar
+  paymentOrderId varchar [unique]
+  paymentProject varchar
+  currentLat double
+  currentLng double
+  trackingStatus varchar
+  estimatedArrival timestamp
+  promoId varchar [ref: > Promotion.id]
+  promoCode varchar
+  promoAmount integer [default: 0]
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table OrderItem {
+  id varchar [pk]
+  orderId varchar [ref: > Order.id]
+  menuId varchar [ref: > Menu.id]
+  quantity integer
+  price integer
+}
+
+Table OrderStatusLog {
+  id varchar [pk]
+  orderId varchar [ref: > Order.id]
+  status varchar
+  message varchar
+  latitude double
+  longitude double
+  createdAt timestamp
+}
+
+Table Review {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  vendorId varchar [ref: > Vendor.id]
+  rating integer
+  comment varchar
+  createdAt timestamp
+}
+
+Table Promotion {
+  id varchar [pk]
+  vendorId varchar [ref: > Vendor.id]
+  title varchar
+  code varchar
+  description varchar
+  discountType varchar [default: 'PERCENTAGE']
+  discountRate integer
+  discountAmount integer
+  maxUsageTotal integer
+  maxUsagePerUser integer
+  startDate timestamp
+  endDate timestamp
+  applicableDays varchar[]
+  targetUserType varchar [default: 'ALL']
+  isActive boolean [default: true]
+  createdAt timestamp
+  updatedAt timestamp
+
+  indexes {
+    (vendorId, code) [unique]
+  }
+}
+
+Table MealPlan {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  date timestamp
+  status varchar [default: 'PLANNED']
+  totalPrice integer [default: 0]
+  totalCalories integer [default: 0]
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table MealPlanItem {
+  id varchar [pk]
+  mealPlanId varchar [ref: > MealPlan.id]
+  menuId varchar [ref: > Menu.id]
+  mealType varchar
+  deliveryMethod varchar [default: 'PICKUP']
+  status varchar [default: 'PENDING']
+  paymentMethod varchar [default: 'CASH']
+  paymentStatus varchar [default: 'PENDING']
+  pickupCode varchar [unique]
+}
+
+Table WalletLog {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  amount integer
+  type varchar
+  note varchar
+  date timestamp
+}
+
+Table Advertisement {
+  id varchar [pk]
+  vendorId varchar [ref: > Vendor.id]
+  title varchar
+  description varchar
+  imageUrl varchar
+  targetUrl varchar
+  isActive boolean [default: true]
+  startDate timestamp
+  endDate timestamp
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table VendorSubscription {
+  id varchar [pk]
+  vendorId varchar [ref: > Vendor.id]
+  amount integer
+  status varchar [default: 'PENDING']
+  orderId varchar [unique]
+  paymentMethod varchar
+  paymentStatus varchar [default: 'PENDING']
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table SubscriptionPricing {
+  id varchar [pk]
+  name varchar [default: 'Premium Partner']
+  price integer [default: 99000]
+  description varchar
+  durationDays integer [default: 30]
+  isActive boolean [default: true]
+  updatedBy varchar
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table PushSubscription {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  endpoint varchar [unique]
+  p256dh varchar
+  auth varchar
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table UserPremiumSubscription {
+  id varchar [pk]
+  userId varchar [ref: > User.id]
+  amount integer
+  status varchar [default: 'PENDING']
+  orderId varchar [unique]
+  paymentMethod varchar
+  paymentStatus varchar [default: 'PENDING']
+  planName varchar
+  durationDays integer
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table UserPremiumPricing {
+  id varchar [pk]
+  name varchar [default: 'Mealit Premium']
+  price integer [default: 29000]
+  description varchar
+  durationDays integer [default: 30]
+  benefits varchar[]
+  isActive boolean [default: true]
+  updatedBy varchar
+  createdAt timestamp
+  updatedAt timestamp
+}

@@ -48,7 +48,7 @@ export default function RatingModal({
 
     startTransition(async () => {
       try {
-        await submitReview({ userId, vendorId: vendor.id, rating, comment });
+        await submitReview({ vendorId: vendor.id, rating, comment });
         setSubmitted(true);
       } catch (err: any) {
         setError(err?.message || "Gagal mengirim rating. Coba lagi.");

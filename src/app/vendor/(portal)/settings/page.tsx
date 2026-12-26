@@ -16,6 +16,8 @@ import {
   Truck,
 } from "lucide-react";
 import { updateVendorProfile } from "@/app/actions/vendor-actions";
+import { uploadImage } from "@/lib/upload-client";
+import { UPLOAD_ACCEPT } from "@/lib/validations/upload";
 import dynamic from "next/dynamic";
 
 const LocationPicker = dynamic(() => import("@/components/ui/LocationPicker"), {
@@ -59,24 +61,15 @@ export default function VendorSettingsPage() {
 
   const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) {
       setUploadingLogo(true);
       setMessage({ text: "", type: "" });
       try {
-        const body = new FormData();
-        body.append("file", file);
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body,
-        });
-        const data = await res.json();
-        if (data.url) {
-          setVendorData((prev: any) => ({ ...prev, logo: data.url }));
-        } else {
-          throw new Error(data.error || "Gagal mengunggah logo");
-        }
+        const url = await uploadImage(file, "logo", vendorData?.logo);
+        setVendorData((prev: any) => ({ ...prev, logo: url }));
       } catch (err: any) {
-        setMessage({ text: err.message || "Gagal mengunggah logo ke Cloudinary", type: "error" });
+        setMessage({ text: err.message || "Gagal mengunggah logo", type: "error" });
       } finally {
         setUploadingLogo(false);
       }
@@ -85,24 +78,15 @@ export default function VendorSettingsPage() {
 
   const handleBannerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) {
       setUploadingBanner(true);
       setMessage({ text: "", type: "" });
       try {
-        const body = new FormData();
-        body.append("file", file);
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body,
-        });
-        const data = await res.json();
-        if (data.url) {
-          setVendorData((prev: any) => ({ ...prev, banner: data.url }));
-        } else {
-          throw new Error(data.error || "Gagal mengunggah banner");
-        }
+        const url = await uploadImage(file, "banner", vendorData?.banner);
+        setVendorData((prev: any) => ({ ...prev, banner: url }));
       } catch (err: any) {
-        setMessage({ text: err.message || "Gagal mengunggah banner ke Cloudinary", type: "error" });
+        setMessage({ text: err.message || "Gagal mengunggah banner", type: "error" });
       } finally {
         setUploadingBanner(false);
       }
@@ -372,7 +356,7 @@ export default function VendorSettingsPage() {
                     type="file"
                     ref={fileInputRef}
                     onChange={handleLogoChange}
-                    accept="image/*"
+                    accept={UPLOAD_ACCEPT}
                     className="hidden"
                   />
                   <div 
@@ -407,7 +391,7 @@ export default function VendorSettingsPage() {
                     type="file"
                     ref={bannerInputRef}
                     onChange={handleBannerChange}
-                    accept="image/*"
+                    accept={UPLOAD_ACCEPT}
                     className="hidden"
                   />
                   <div 

@@ -1,6 +1,7 @@
 import React from "react";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { redirectStaleSession } from "@/lib/session-guard";
 import { redirect } from "next/navigation";
 import ProfileSetupForm from "./ProfileSetupForm";
 
@@ -8,7 +9,7 @@ export default async function ProfileSetupPage() {
   const session = await auth();
 
   if (!session?.user) {
-    redirect("/login");
+    redirectStaleSession("/login");
   }
 
   // Check if user has complete profile details in the database

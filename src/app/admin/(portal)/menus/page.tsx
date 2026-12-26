@@ -1,11 +1,9 @@
-import { auth } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/session-guard";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
 import { Utensils, Eye, EyeOff } from "lucide-react";
 
 export default async function AdminMenusPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/admin/login");
+  await requireAdminPage();
 
   const menus = await prisma.menu.findMany({
     orderBy: { name: "asc" },

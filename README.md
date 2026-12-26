@@ -18,6 +18,8 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+Panduan deployment, rollback, dan pengujian: [docs/laporan-tahap-6.md](docs/laporan-tahap-6.md). Contoh environment variable: `.env.example`.
+
 ## Troubleshooting
 
 ### Neon Database `fetch failed` / `ETIMEDOUT` Error (Local Dev)

@@ -15,10 +15,8 @@ interface Pricing {
 
 export default function UserPremiumPricingForm({
   initialPricing,
-  adminUserId,
 }: {
   initialPricing: Pricing;
-  adminUserId: string;
 }) {
   const [isPending, startTransition] = useTransition();
   const [success, setSuccess] = useState(false);
@@ -39,7 +37,6 @@ export default function UserPremiumPricingForm({
         description,
         durationDays,
         benefits,
-        adminUserId,
       });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
