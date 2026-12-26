@@ -172,3 +172,9 @@ Butuh login role `vendor` (hanya menu miliknya) atau `admin`.
 | `POST /api/ai-chat` | user | Chat AI meal planner | 200, 401, 500 |
 | `POST /api/webhook/borderpay` | token webhook | Webhook pembayaran BorderPay | 200, 400, 401, 404, 500 |
 | `POST /api/setup-admin` | header `x-setup-secret` | Buat admin pertama; mati bila `SETUP_ADMIN_SECRET` tidak diset | 201, 400, 404, 409 |
+
+## Health check dan CORS
+
+`GET /api/health` (publik) membalas 200 `{ "status": "ok", "database": "ok", "version": "<commit>" }`, atau 503 bila database tidak terjangkau.
+
+API hanya mengirim header CORS untuk origin yang terdaftar di `ALLOWED_ORIGINS`.
