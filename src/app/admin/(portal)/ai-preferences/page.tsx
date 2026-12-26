@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Brain, Save, Sliders, Target, Utensils, Wallet, AlertTriangle } from "lucide-react";
 
 const defaultConfig = {
-  model: "llama3-8b-8192",
+  model: "qwen/qwen3.8-27b",
   maxBudget: 150000,
   minCalories: 1200,
   maxCalories: 3000,
@@ -55,6 +55,7 @@ export default function AdminAIPreferencesPage() {
               onChange={e => setConfig({...config, model: e.target.value})}
               className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E1E3E4] rounded-xl text-sm font-medium text-[#191C1D] focus:outline-none focus:ring-2 focus:ring-[#0F5238]/30"
             >
+              <option value="qwen/qwen3.8-27b">Qwen 3.8 27B (Groq)</option>
               <option value="llama3-8b-8192">Llama 3 8B (Cepat)</option>
               <option value="llama3-70b-8192">Llama 3 70B (Akurat)</option>
               <option value="mixtral-8x7b-32768">Mixtral 8x7B (Seimbang)</option>

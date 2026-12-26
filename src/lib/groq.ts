@@ -1,6 +1,8 @@
 import "server-only";
 import Groq from "groq-sdk";
 
+export const GROQ_MODEL = "qwen/qwen3.8-27b";
+
 let client: Groq | undefined;
 
 /** Dibuat saat dipakai, supaya build tidak membutuhkan GROQ_API_KEY. */
@@ -21,7 +23,7 @@ export interface GroqMealPlanResponse {
  */
 export async function askGroqForMealPlan(prompt: string): Promise<string> {
   const completion = await getGroq().chat.completions.create({
-    model: "llama-3.3-70b-versatile",
+    model: GROQ_MODEL,
     messages: [
       {
         role: "system",
@@ -56,7 +58,7 @@ Format respons yang diharapkan:
  */
 export async function askGroqForMultiDayMealPlan(prompt: string): Promise<string> {
   const completion = await getGroq().chat.completions.create({
-    model: "llama-3.3-70b-versatile",
+    model: GROQ_MODEL,
     messages: [
       {
         role: "system",

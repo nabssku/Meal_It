@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getGroq } from "@/lib/groq";
+import { getGroq, GROQ_MODEL } from "@/lib/groq";
 
 const GOAL_MAP: Record<string, string> = {
   weight_loss: "turun berat badan",
@@ -81,7 +81,7 @@ Data pengguna:
 - ${planSummary}`;
 
     const completion = await getGroq().chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: GROQ_MODEL,
       messages: [
         { role: "system", content: systemPrompt },
         ...recentMessages,
