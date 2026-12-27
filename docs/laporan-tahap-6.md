@@ -8,7 +8,7 @@
 | Pengujian end-to-end | Selesai | 6 skenario browser lulus di lokal dan GitHub Actions |
 | Aplikasi live | Selesai | <https://mealit-apps.kodelokal.store>, `/api/health` membalas `ok` untuk aplikasi dan database (26 Desember 2026, commit `1915733`) |
 | Dokumentasi deployment | Selesai | Bagian "Panduan deployment" di bawah |
-| Video YouTube publik | **Belum** | Kerangka video ada di akhir dokumen |
+| Video YouTube publik | Selesai | <https://youtu.be/l4r1-ACqN5c>, durasi 4:14 |
 
 ## Jawaban pertanyaan
 
@@ -127,13 +127,8 @@ npm run test:perf
 
 Unduh browser uji sekali dengan `npx playwright install chromium`, atau set `PW_CHANNEL=msedge` untuk memakai Edge.
 
-## Kerangka video YouTube (5 sampai 7 menit)
+## Video penjelasan
 
-1. Perkenalan kelompok dan masalah (30 detik)
-2. Teknologi dan arsitektur (1 menit)
-3. Demo user: daftar, rencana makan, pesan menu (1,5 menit)
-4. Demo vendor: tambah menu, terima dan selesaikan pesanan (1,5 menit)
-5. Demo admin dan pembatasan role (1 menit)
-6. Pengujian, deployment, dan penutup (1 menit)
+<https://youtu.be/l4r1-ACqN5c>
 
-Gunakan akun demo dan jangan tampilkan isi `.env` atau halaman environment variable. Atur visibilitas video ke Publik.
+Isi: arsitektur, demo user, vendor, dan admin, keamanan, pengujian, performa, deployment, dan rollback. Demo direkam di lingkungan lokal dengan data contoh.
