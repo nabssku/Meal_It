@@ -5,8 +5,8 @@
 | Checklist | Status | Bukti |
 |---|---|---|
 | Integrasi frontend-backend | Selesai | Alur pesanan user dan vendor, `tests/e2e/order-flow.spec.ts` |
-| Pengujian end-to-end | Selesai | 6 skenario browser lulus pada build production lokal |
-| Aplikasi live | **Belum** | `meal-it-mu.vercel.app` membalas `DEPLOYMENT_NOT_FOUND` saat dicek 26 Desember 2026 |
+| Pengujian end-to-end | Selesai | 6 skenario browser lulus di lokal dan GitHub Actions |
+| Aplikasi live | Selesai | <https://mealit-apps.kodelokal.store>, `/api/health` membalas `ok` untuk aplikasi dan database (26 Desember 2026, commit `1915733`) |
 | Dokumentasi deployment | Selesai | Bagian "Panduan deployment" di bawah |
 | Video YouTube publik | **Belum** | Kerangka video ada di akhir dokumen |
 
@@ -32,12 +32,13 @@ Contoh: user menekan "Pesan Sekarang", server menghitung harga dari database dan
 | Fungsional | `npm run test:e2e` pada build production | 6 lulus |
 | Fungsional | `npm run test:api` | 7 lulus, 1 dilewati (butuh cookie manual) |
 | Keamanan | `npm run test:security` | 12 lulus |
-| Performa | `npm run test:perf`, 100 request, 10 bersamaan | p95 38 sampai 65 ms, 0 error |
-| Performa | Lighthouse mobile | `/` 96, `/login` 88 |
+| Performa | `npm run test:perf`, 100 request, 10 bersamaan | Lokal: p95 di bawah 100 ms, 0 error |
+| Performa | Perintah yang sama di domain live, dua kali | Halaman statis p95 80 sampai 473 ms. `/api/health` 1909 sampai 2820 ms dan `/api/menus` 2080 sampai 2102 ms, **melewati batas 1000 ms**. 0 error |
+| Performa | Lighthouse mobile di domain live | `/` 98, `/login` 93 |
 
-Angka performa diukur di komputer lokal dengan database lokal yang hampir kosong. Ukur ulang di domain live karena jaringan dan database cloud akan menambah waktu.
+Fungsi server production berjalan di Amerika Serikat bagian timur (`iad1`), sedangkan halaman statis dilayani dari Singapura. Jarak jaringan menjadi dugaan penyebab utama API lambat. Perbaikan yang disarankan: tempatkan fungsi Vercel di region yang sama dengan database (Project Settings > Functions), deploy ulang, lalu ukur lagi.
 
-Belum diuji: Cloudinary, SSO KodeLokal, pembayaran BorderPay, Groq AI, dan push notification, karena membutuhkan kredensial asli.
+Belum diuji: Cloudinary, SSO KodeLokal, pembayaran BorderPay, Groq AI, dan push notification, karena membutuhkan kredensial asli. Alur login, pesanan, dan upload juga belum diuji di domain live.
 
 ### 4. Bagaimana proses build, deployment, dan rollback direncanakan?
 
